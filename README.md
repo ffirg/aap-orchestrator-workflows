@@ -1,6 +1,11 @@
 # Nexus
 
 A distributed multi-agent system. Nexus enables coordinated AI agents to work together on complex tasks.
+[![Maintained](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://GitHub.com/automation-nexus/nexus-to-be-renamed/graphs/commit-activity)
+[![CI](https://github.com/automation-nexus/nexus-to-be-renamed/actions/workflows/ci.yml/badge.svg)](https://github.com/automation-nexus/nexus-to-be-renamed/actions/workflows/ci.yml)
+[![Python Version](https://img.shields.io/badge/python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://pypi.python.org/pypi/)
+[![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 ## Developer Workflow
 
@@ -93,6 +98,17 @@ make typecheck
 ```
 
 **Type checking is mandatory** - all code must pass mypy type checking.
+
+### Commit Message Format
+
+This project requires commit messages to follow the [Conventional Commits](https://www.conventionalcommits.org/) specification. Examples:
+
+```
+feat: add user authentication system
+fix: resolve database connection timeout
+docs: update API documentation
+refactor: simplify error handling logic
+```
 
 ### Development Server
 

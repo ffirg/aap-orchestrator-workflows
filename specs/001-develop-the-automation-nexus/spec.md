@@ -20,7 +20,7 @@
 4. Fill User Scenarios & Testing section
    ✓ 7 detailed use cases provided covering IT Ops, Security Ops, Cloud Ops, Sales, Technical Marketing, AIOps, Product Marketing
 5. Generate Functional Requirements
-   ✓ 50 testable requirements extracted
+   ✓ 52 testable requirements extracted
 6. Identify Key Entities
    ✓ 35+ entities across 9 categories: Core Automation, Integration & Configuration, Governance & Security, Operational, Data Management, Model Management, Usage Analytics, Security, Communication
 7. Run Review Checklist
@@ -65,6 +65,8 @@ When creating this spec from a user prompt:
 
 As an enterprise user, I need to create and manage automated workflows that coordinate between multiple AI agents and external systems, allowing me to describe automation scenarios in natural language, configure tools and models, approve workflow steps, and monitor ongoing processes while ensuring all write operations happen in a secure, sandboxed environment.
 
+**Note**: This specification focuses on the core platform capabilities. Advanced features such as complex workflow patterns, specialized agent behaviors, and domain-specific integrations will be detailed in separate feature specifications.
+
 ### Acceptance Scenarios
 
 #### IT Operations - Service Request Fulfillment
@@ -105,10 +107,10 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 ### Edge Cases
 
-- External tool failures are handled through retry policies and circuit breakers (FR-031)
+- External tool failures are handled through retry policies and circuit breakers (FR-030)
 - Policy violations trigger workflow prevention and alerts (FR-009)
-- Approval timeouts trigger escalation and configurable resolution paths (FR-041)
-- Sandbox restrictions are detected and handled with alternative paths (FR-042)
+- Approval timeouts trigger escalation and configurable resolution paths (FR-040)
+- Sandbox restrictions are detected and handled with alternative paths (FR-041)
 - Unclear LLM responses trigger fallback strategies and model switching (FR-019)
 
 ## Requirements _(mandatory)_
@@ -118,7 +120,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 #### Core Platform Capabilities
 
 - **FR-001**: System MUST allow users to describe automation scenarios in natural language
-- **FR-002**: System MUST provide a visual workflow designer interface for building automation processes
+- **FR-002**: System MUST provide a visual workflow designer interface for building and editing automation processes
 - **FR-003**: System MUST dynamically create agents based on the automation scenario without hardcoded agent types:
   - LLM analyzes the natural language description to determine required agent capabilities
   - System automatically instantiates appropriate agents based on the analysis
@@ -138,11 +140,12 @@ As an enterprise user, I need to create and manage automated workflows that coor
 - **FR-007**: System MUST implement Zero Trust credential management including:
   - LLMs and agents MUST never have direct access to credentials or ability to perform actions on external systems
   - All external system interactions MUST occur through secure proxy services
-  - Credentials MUST be retrieved dynamically at runtime without local storage
+  - Credentials MUST be retrieved dynamically at runtime without local storage (credentials "at rest" refers to any persistent storage)
   - Support multiple credential types and sources
   - Implement secure credential caching with configurable time limits and automatic expiration
   - Handle automatic credential rotation without workflow disruption
   - Comprehensive audit trail for all credential access for compliance tracking
+  - All credentials MUST be encrypted both in transit and at rest
 - **FR-008**: System MUST integrate with external policy engines to evaluate tasks against organizational policies before execution
 - **FR-009**: System MUST prevent execution of any task that violates configured policies
 
@@ -151,11 +154,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 - **FR-010**: System MUST provide comprehensive conversational interfaces for human interaction including:
   - Conversational interfaces for human approval at designated workflow steps
   - Allow users to approve, reject, or modify recommended actions through conversational prompts
-  - Small, unobtrusive translucent chat bubbles or windows appearing directly from workflow nodes
-  - Conversational pop-ups directly overlaying the workflow canvas
-  - Clear call-to-action buttons within conversational prompts
-  - Friendly AI persona avatars for conversational interactions
-  - Chat windows with rounded, distinct button designs for user decisions
+  - Clear calls-to-action within conversational prompts
 - **FR-011**: System MUST support manager approval workflows for sensitive operations
 - **FR-012**: System MUST provide real-time workflow execution monitoring and visualization including:
   - Live status indicators for each workflow step and agent activity
@@ -169,15 +168,13 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Real-time overview of automation activity with key performance indicators
   - Dynamic charts and gauges to visualize automation trends
   - Active automation alerts and notifications list
-  - Business metrics like automation success rate, time saved, and cost efficiency
   - Executive summary view for stakeholders with high-level automation performance
 - **FR-014**: System MUST provide a live workflow designer view with visual canvas including:
-  - Clean, dark-themed canvas for workflow design with linear workflow representation
+  - Clean canvas for workflow design with linear workflow representation
   - Node-based visual workflow representation with distinct node types
-  - Specific node appearance properties with icons for different functions
   - Visual flow connections between workflow nodes with data flow indicators
   - Interactive workflow elements with real-time status updates
-  - Node animations and visual feedback during workflow execution
+  - Visual feedback during workflow execution
 - **FR-015**: System MUST provide comprehensive agent management interfaces including:
   - Multi-agent view capabilities for monitoring multiple agents simultaneously
   - Chat interface for agent interactions beyond conversational prompts
@@ -188,7 +185,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 #### External Integrations
 
-- **FR-016**: System MUST support configuration and integration with external tools including:
+- **FR-016**: System MUST support configuration and integration with external tools including but not limited to:
   - Service desk platforms for creating/updating service requests and retrieving ticket status
   - Security information and event management platforms for alert ingestion and threat data enrichment
   - Endpoint security tools for device isolation and threat response actions
@@ -211,6 +208,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Multi-provider aggregation services for model diversity
   - Multimodal models for processing text, images, and other content types
   - Self-hosted or private models for sensitive data processing
+  - Automatic model selection based on task requirements and governance policies
 
 - **FR-018**: System MUST provide configurable model selection criteria including:
   - Task complexity matching
@@ -246,7 +244,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - **Automation Observer**: Monitor real-time automation processes and workflow executions
   - **Automation Supervisor**: Provide human-in-the-loop approvals at designated workflow steps
   - **System Administrator**: Manage user authentication and role assignments
-  Each role must support scope limitations at global, organization, team, or project level
+    Each role must support scope limitations at global, organization, team, or project level
 
 #### Architectural Principles & Security
 
@@ -291,9 +289,6 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Handle up to 1,000 agents per organization with sub-second response times
   - Process up to 10,000 API calls per minute across all integrations
   - Support up to 100 concurrent human users per organization
-  - Maintain less than 2 second response time for workflow creation and modification
-  - Support burst capacity up to 200% of baseline for peak usage periods
-
 - **FR-029**: System MUST provide horizontal scalability:
   - Agent execution pools MUST scale automatically based on demand
   - Workflow orchestration MUST support distributed execution across multiple nodes
@@ -301,51 +296,47 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Cache layers MUST support clustering for high availability
   - File storage MUST support distributed object storage with automatic failover
 
-- **FR-030**: System MUST meet availability and reliability targets:
-  - 99.9% uptime (maximum 8.77 hours downtime per year)
-  - Recovery Point Objective of 1 hour for workflow data
-  - Recovery Time Objective of 4 hours for full system restoration
-  - Zero-downtime deployments with rolling updates
-  - Automatic failover for critical components within 30 seconds
-
 ### Error Handling and Recovery Requirements
 
-- **FR-031**: System MUST implement comprehensive error handling:
+- **FR-030**: System MUST implement comprehensive error handling:
   - Retry Policies with configurable exponential backoff for transient failures
   - Circuit Breaker Pattern for automatic isolation of failing external services
   - Timeout Management with configurable timeouts for all external operations
   - Graceful Degradation to continue core operations when non-critical services are unavailable
   - Error Categorization to distinguish between retryable, non-retryable, and fatal errors
 
-- **FR-032**: System MUST provide workflow recovery capabilities:
+- **FR-031**: System MUST provide workflow recovery capabilities:
   - Checkpoint and Resume to save workflow state at key points
-  - Rollback Mechanisms to undo completed steps when subsequent steps fail
-  - Compensation Patterns for automatic execution of compensating actions
   - Dead Letter Queues to capture and store failed messages for review
   - State Reconciliation to detect and resolve inconsistencies
 
 ### Workflow Lifecycle Management Requirements
 
-- **FR-033**: System MUST support comprehensive workflow versioning:
+- **FR-032**: System MUST support comprehensive workflow versioning:
   - Version Control to track all changes to workflow definitions
   - Semantic Versioning with major, minor, and patch version numbering
   - Backward Compatibility to ensure existing executions continue with original version
   - Migration Tools to assist in upgrading workflows to newer versions
   - Rollback Capability to revert to previous versions when issues are detected
-
-- **FR-034**: System MUST provide workflow testing and validation:
+- **FR-033**: System MUST provide workflow testing and validation:
   - Dry Run Mode to execute workflows in simulation mode
   - Unit Testing for individual workflow steps with mock inputs
   - Integration Testing to validate complete workflows in staging
   - Policy Validation to verify workflow compliance before deployment
   - Performance Testing to measure execution time and resource usage
-
-- **FR-035**: System MUST support workflow operational controls:
+- **FR-034**: System MUST support workflow operational controls:
   - Pause and Resume to temporarily suspend workflow execution
   - Emergency Stop to immediately halt all workflow activities
   - Step-by-Step Execution for manual progression through workflow steps
   - Breakpoint Management for troubleshooting specific scenarios
   - Resource Throttling to limit resource consumption under stress
+- **FR-035**: System MUST provide workflow replay and reproduction capabilities:
+  - Replay past workflow executions with identical inputs, prompts, and conditions
+  - Capture complete execution context including all LLM prompts, agent decisions, and external system interactions
+  - Reproduce deterministic workflow behavior for debugging "why did nexus do that?" scenarios
+  - Compare replayed execution with original execution to identify differences
+  - Export execution snapshots for offline analysis and troubleshooting
+  - Replay individual workflow steps or complete end-to-end executions
 
 ### System Monitoring and Health Requirements
 
@@ -356,16 +347,9 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Custom Metrics for business-specific measurements
   - Health Checks with automated testing and dependency mapping
 
-- **FR-037**: System MUST implement intelligent alerting:
-  - Threshold-based Alerts with configurable limits and escalation
-  - Anomaly Detection using pattern recognition
-  - Alert Aggregation to reduce noise
-  - Multiple Notification Channels
-  - Alert Correlation for incident context
-
 ### Component Swappability & Interface Abstraction
 
-- **FR-038**: System MUST implement interface abstraction layers for major components to enable swapping implementations without affecting other components:
+- **FR-037**: System MUST implement interface abstraction layers for major components to enable swapping implementations without affecting other components:
   - Messaging Interface for agent-to-agent communication with pluggable implementations
   - Workflow Engine Interface for orchestration with swappable engines
   - LLM Provider Interface for AI model access with multiple provider support
@@ -374,16 +358,15 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Policy Engine Interface for policy evaluation with different engines
   - Authentication Interface for user authentication with multiple methods
   - Monitoring Interface for observability with various monitoring solutions
-
-- **FR-039**: System MUST use adapter patterns for external integrations to isolate implementation details:
+  - Data Input Interface for capturing data from multiple sources (human conversational input, log files, tickets, documents) with unified format for LLM consumption regardless of source
+- **FR-038**: System MUST use adapter patterns for external integrations to isolate implementation details:
   - Service Discovery Adapter for locating and health checking services
   - Message Broker Adapter for publish/subscribe and queuing operations
   - Database Adapter for data operations and transaction management
   - External Tool Adapter for third-party system interactions
   - Configuration Adapter for configuration management and updates
   - Secret Management Adapter for credential storage and retrieval
-
-- **FR-040**: System MUST define standard interfaces with technology-agnostic characteristics:
+- **FR-039**: System MUST define standard interfaces with technology-agnostic characteristics:
   - Use common data structures for interface definitions
   - Support both synchronous and asynchronous operation modes
   - Include built-in fault tolerance patterns
@@ -393,14 +376,13 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 ### Edge Case Handling Requirements
 
-- **FR-041**: System MUST handle approval timeout scenarios:
+- **FR-040**: System MUST handle approval timeout scenarios:
   - Configurable timeout periods for each approval step
   - Automatic escalation to alternate approvers when primary approver doesn't respond
   - Option to auto-approve, auto-reject, or pause workflow on timeout
   - Notification to workflow owner when approvals timeout
   - Audit trail of timeout events and resolution actions
-
-- **FR-042**: System MUST handle sandbox environment restrictions gracefully:
+- **FR-041**: System MUST handle sandbox environment restrictions gracefully:
   - Detection of sandbox resource limits before execution
   - Graceful handling when sandbox denies operations
   - Clear error messaging when sandbox restrictions prevent task completion
@@ -409,15 +391,14 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 ### External API & Integration Requirements
 
-- **FR-043**: System MUST provide programmatic API access:
+- **FR-042**: System MUST provide programmatic API access:
   - RESTful API for workflow management and execution
-  - Webhook endpoints for receiving external events
+  - Multiple event ingestion methods including webhooks, message queues, event streams, and polling endpoints
   - API authentication via tokens or keys
   - Rate limiting and quota management per API consumer
   - API versioning for backward compatibility
-  - OpenAPI/Swagger documentation for all endpoints
-
-- **FR-044**: System MUST support workflow import/export capabilities:
+  - All public APIs MUST have complete documentation
+- **FR-043**: System MUST support workflow import/export capabilities:
   - Export workflows in portable format
   - Import workflows from external sources
   - Bulk export/import for migration scenarios
@@ -426,14 +407,13 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 ### Collaboration & Resource Management
 
-- **FR-045**: System MUST enable team collaboration features:
+- **FR-044**: System MAY enable team collaboration features:
   - Multiple users editing workflows with conflict resolution
   - Workflow sharing with granular permissions
   - Comments and annotations on workflow components
   - Change tracking showing who modified what and when
   - Team workspaces for organizing shared workflows
-
-- **FR-046**: System MUST enforce resource quotas and limits:
+- **FR-045**: System MUST enforce resource quotas and limits:
   - Per-user and per-organization resource quotas
   - Workflow execution limits and throttling
   - Storage quotas for logs and data
@@ -442,8 +422,8 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 ### Advanced Workflow Capabilities
 
-- **FR-047**: System MUST support workflow dependencies and composition:
-  - Workflows triggering other workflows
+- **FR-046**: System MUST support workflow dependencies and composition:
+  - Workflows triggering other workflows (NOTE: Workflow execution engine - whether internal agent graphs or external orchestrator - to be determined during implementation)
   - Conditional branching based on dynamic runtime conditions
   - Workflow composition by combining smaller workflows
   - Parent-child workflow relationships
@@ -451,30 +431,48 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 ### Dynamic Agent & Workflow Generation
 
-- **FR-048**: System MUST implement fully dynamic agent generation:
+- **FR-047**: System MUST implement fully dynamic agent generation:
   - No predefined agent types or roles in the codebase
   - Agent capabilities determined entirely by available tools and scenario requirements
   - LLM decides agent structure, responsibilities, and interactions
   - Agent behavior emerges from the combination of tools and guidance
   - System learns from successful patterns without hardcoding them
-
-- **FR-049**: System MUST provide flexible guidance mechanisms:
+- **FR-048**: System MUST provide flexible guidance mechanisms:
   - Configuration of available tools and their capabilities
   - Constraints and policies to guide agent behavior
   - Success criteria for automation scenarios
   - No hardcoded logic for specific use cases or industries
   - Guidance through descriptions and policies, not code
-
-- **FR-050**: System MUST support emergent workflow patterns:
+- **FR-049**: System MUST support emergent workflow patterns:
   - Workflows emerge from the interaction of agents and tools
   - No predefined workflow templates enforced by the system
   - Pattern recognition to identify successful approaches
   - Ability to suggest (but not enforce) successful patterns
   - Continuous adaptation based on scenario outcomes
 
-### Key Entities _(include if feature involves data)_
+### Security & Architecture Principles
 
-#### Core Automation Entities
+- **FR-050**: System MUST follow SOLID design principles:
+  - Single Responsibility: Each component has one reason to change
+  - Open/Closed: Components open for extension, closed for modification
+  - Liskov Substitution: Derived classes substitutable for base classes
+  - Interface Segregation: Many specific interfaces over general ones
+  - Dependency Inversion: Depend on abstractions, not concretions
+- **FR-051**: System MUST implement defense-in-depth security:
+  - Multiple layers of security controls
+  - Principle of least privilege for all access
+  - Security by design, not as an afterthought
+  - Regular security audits and penetration testing
+  - Compliance with Red Hat security standards and SSML guidelines
+- **FR-052**: System MUST define clear interface contracts:
+  - Every public interface MUST have a defined contract specification
+  - Contracts include input/output schemas, error conditions, and SLAs
+  - Contract changes require versioning and migration paths
+  - Interface design must support testability and mockability
+
+## Key Entities _(include if feature involves data)_
+
+### Core Automation Entities
 
 - **Workflow**: Automation process with natural language description, visual design, triggers, steps, approvals, and outcomes. References agents, tools, and policies. Tracks execution state and version history.
 
@@ -484,7 +482,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 - **Trigger**: Events that initiate workflows - scheduled times, external webhooks, system events, manual invocation, or completion of other workflows.
 
-#### Integration & Configuration Entities
+### Integration & Configuration Entities
 
 - **Integration**: External tool configurations including connection details, credential references, service endpoints, rate limits, and error handling strategies.
 
@@ -492,7 +490,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 - **Sandbox**: Isolated runtime environment configuration including resource limits, network restrictions, allowed operations, and credential isolation settings.
 
-#### Governance & Security Entities
+### Governance & Security Entities
 
 - **Policy Engine Connection**: Configuration for connecting to external policy engines including endpoints, authentication settings, policy references, and caching settings.
 
@@ -504,7 +502,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 - **Role**: Permission sets defining what actions users can perform, scoped by organization/team/project level.
 
-#### Operational Entities
+### Operational Entities
 
 - **Execution**: Runtime instance of a workflow including start/end times, status, resource usage, errors, and complete execution log.
 
@@ -514,7 +512,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 - **Alert**: Notifications for policy violations, errors, or approval requests including severity, recipients, acknowledgment status, and resolution.
 
-#### Data Management Entities
+### Data Management Entities
 
 - **Template**: Reusable workflow patterns, agent configurations, or integration setups that can be shared across teams as guidance, not rigid structures. Templates provide suggestions but do not constrain the dynamic agent and workflow generation.
 
@@ -522,7 +520,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 - **Report**: Generated compliance or operational reports including type, generation time, data sources, and distribution list.
 
-#### Model Management Entities
+### Model Management Entities
 
 - **Model Registry**: Catalog of available LLM models with provider details, capabilities, performance metrics, and cost information.
 
@@ -530,7 +528,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 - **Model Configuration**: Settings for individual model deployments including token limits, temperature settings, and prompt templates.
 
-#### Usage Analytics Entities
+### Usage Analytics Entities
 
 - **Usage Metric**: Tracked consumption data including tokens used, API calls made, execution time, and associated costs per workflow and agent.
 
@@ -538,7 +536,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 - **Cost Allocation**: Breakdown of costs by department, project, workflow, or user for chargeback and budgeting purposes.
 
-#### Security Entities
+### Security Entities
 
 - **Security Event**: Records of authentication attempts, authorization decisions, and security-relevant actions for monitoring and compliance.
 
@@ -546,15 +544,13 @@ As an enterprise user, I need to create and manage automated workflows that coor
 
 - **Security Policy**: Configurable rules for password requirements, session management, and access restrictions.
 
-#### Communication Entities
+### Communication Entities
 
 - **Notification**: System-generated messages for events, alerts, and updates with delivery status and user preferences.
 
 - **Message Queue**: Asynchronous communication buffer for agent-to-agent and system-to-user messaging with priority and retry logic.
 
 - **Webhook Configuration**: External endpoint registrations for event notifications with authentication, retry policies, and payload templates.
-
----
 
 ## Review & Acceptance Checklist
 
@@ -596,10 +592,10 @@ _Updated by main() during processing_
 **Assumptions Validated**:
 
 - The platform will support the seven use cases outlined as examples but is not limited to or hardcoded for these scenarios
-- System dynamically generates agents and workflows based on natural language descriptions and available tools (FR-003, FR-004, FR-048-050)
+- System dynamically generates agents and workflows based on natural language descriptions and available tools (FR-003, FR-004, FR-047-049)
 - No predefined agent types or use-case-specific logic in the codebase
 - Visual workflow designer is explicitly required (FR-002, FR-014) for non-technical users
 - Multi-tenancy support is defined through role-based access control with scope limitations (FR-022)
 - Compliance requirements are specified (FR-026, FR-027) with comprehensive reporting capabilities
-- Performance targets are defined with specific metrics (FR-028-FR-030)
+- Performance targets are defined with specific metrics (FR-028-FR-029)
 - Data retention policies are established (FR-026) with configurable options

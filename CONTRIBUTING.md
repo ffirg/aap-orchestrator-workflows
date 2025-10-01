@@ -1,0 +1,266 @@
+# Contributing to Nexus
+
+Thank you for your interest in contributing to the Nexus project! 
+
+This document outlines the guidelines and best practices for contributing to this automation nexus system.
+
+## Specification-Driven Development with GitHub Spec Kit
+
+This project utilizes [GitHub's Spec Kit](https://github.com/github/spec-kit), an open-source toolkit designed for specification-driven development with AI coding agents. Spec Kit provides a structured four-phase framework that flips the traditional development approach by starting with specifications as the primary artifact, rather than code.
+
+### Key Concepts
+
+In specification-driven development, the specification becomes the source of truth that AI tools and agents use to generate, test, and validate code. Instead of coding first and writing documentation later, we:
+
+1. **Specify** - Define what we're building and why, focusing on user journeys and success criteria
+2. **Plan** - Create technical implementation plans that respect our architecture and constraints  
+3. **Tasks** - Break specifications into small, reviewable chunks that solve specific problems
+4. **Implement** - Execute tasks systematically with focused, reviewable changes
+
+### Project Spec Kit Files
+
+Our project includes several Spec Kit files that guide development:
+
+- **Constitution** - Establishes non-negotiable principles and guidelines for the project
+- **Specifications** - Define the behavior and requirements for features and components
+- **Implementation Plans** - Detail technical approaches and architectural decisions
+
+These files work together to ensure consistent, high-quality development that aligns with project goals and maintains architectural integrity.
+
+### Working with Spec Kit
+
+When contributing to this project, familiarize yourself with our specification files to understand:
+- Project principles and constraints defined in our Constitution
+- Feature specifications that define expected behavior
+- Technical implementation approaches and patterns
+
+For more information about GitHub Spec Kit, visit the [official repository](https://github.com/github/spec-kit) and read about [specification-driven development principles](https://github.com/github/spec-kit/blob/main/spec-driven.md).
+
+## Ways to Contribute
+
+There are many ways you can help make Nexus better:
+
+- **Report bugs** - Help us identify and fix issues
+- **Submit feature requests** - Suggest new functionality
+- **Contribute code** - Fix bugs or implement new features
+- **Improve documentation** - Help make our docs clearer and more comprehensive
+- **Review pull requests** - Help maintain code quality
+
+Visit our [JIRA board](https://issues.redhat.com/projects/AAP/issues) and use the "nexus" component for tracking issues and contributions.
+
+## Getting Started
+
+### Before You Begin
+
+1. **Check existing issues** - Before reporting a bug or requesting a feature, search existing issues to avoid duplicates
+2. **Discuss major changes** - For significant modifications, please open an issue first to discuss your approach and avoid duplicate efforts
+3. **Review the codebase** - Familiarize yourself with the project structure and coding conventions
+
+### Setting Up Your Development Environment
+
+#### Prerequisites
+
+- Python 3.12 or higher
+- `uv` package manager
+
+#### Installation
+
+1. **Install uv** (if not already installed):
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+2. Fork the repository on GitHub
+
+3. Clone your fork locally:
+   ```bash
+   git clone https://github.com/YOUR-USERNAME/nexus.git
+   cd nexus
+   ```
+
+4. Set up the upstream remote:
+   ```bash
+   git remote add upstream https://github.com/automation-nexus/nexus.git
+   ```
+
+5. **Install dependencies and setup the project**:
+   ```bash
+   make install
+   ```
+
+This project uses `uv` for dependency management and provides a comprehensive Makefile for development tasks.
+
+## Development Workflow
+
+### Creating a Branch
+
+1. Ensure your main branch is up to date:
+   ```bash
+   git checkout main
+   git pull upstream main
+   ```
+
+2. Create a new branch for your work:
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+
+### Making Changes
+
+1. **Follow coding conventions** - Maintain consistency with the existing codebase
+2. **Write clear commit messages** - Use descriptive commit messages that explain what and why
+3. **Add tests** - Include appropriate tests for new functionality
+4. **Update documentation** - Update relevant documentation for your changes
+
+### Commit Message Guidelines
+
+- Use the present tense ("Add feature" not "Added feature")
+- Use the imperative mood ("Move cursor to..." not "Moves cursor to...")
+- Limit the first line to 72 characters or less
+- Reference issues and pull requests liberally after the first line
+
+### Development Commands
+
+This project provides a comprehensive Makefile for development tasks. 
+
+For a complete list of available commands and their descriptions, see the [Development Commands section in README.md](README.md#development-commands).
+
+### Testing
+
+Before submitting your changes:
+
+1. **Run the full test suite**:
+   ```bash
+   make test
+   ```
+
+2. **Run tests with coverage** (recommended):
+   ```bash
+   make test-coverage
+   ```
+
+3. **Add tests for new functionality** - All new code should include appropriate tests
+
+4. **Verify that your changes don't break existing functionality**
+
+#### Test Types
+
+- **Unit tests**: `make test-unit` - Test individual components in isolation
+- **Integration tests**: `make test-integration` - Test component interactions
+- **Coverage reports**: `make test-coverage` - Ensure adequate test coverage
+
+### Pre-commit
+
+The project uses `pre-commit`. 
+
+`pre-commit` is installed by the `make install` target.
+
+`pre-commit` is set up to run each time you create a new commit. 
+
+If you want to run pre-commit against all tracked files without committing, use:
+```bash
+pre-commit run --all
+```
+
+The pre-commit configuration file is located at `.pre-commit-config.yaml` in the repository.
+
+### Submitting a Pull Request
+
+1. Push your branch to your fork:
+   ```bash
+   git push origin feature/your-feature-name
+   ```
+
+2. Open a pull request against the `main` branch of the upstream repository
+
+3. **Fill out the pull request template** with:
+   - A clear description of the changes
+   - The motivation for the changes
+   - Any breaking changes
+   - Testing instructions
+
+4. **Link related issues** - Reference any related issues in your pull request
+
+## Code Guidelines
+
+### General Principles
+
+- **Keep it simple** - Prefer simple, readable solutions
+- **Be consistent** - Follow existing patterns and conventions
+- **Document your code** - Add comments for complex logic
+- **Think about maintainability** - Write code that others can easily understand and modify
+
+### Python-Specific Requirements
+
+This is a Python project with strict code quality standards. For detailed information about:
+
+- **Project structure** - See [Project Structure in README.md](README.md#project-structure)
+- **Code quality standards** - See [Code Quality in README.md](README.md#code-quality)  
+- **Development workflow** - See [Developer Workflow in README.md](README.md#developer-workflow)
+
+#### Key Requirements
+- **Type checking is mandatory** - All code must pass mypy type checking
+- **Code formatting** - Code is automatically formatted using Ruff
+- **Testing** - All new code should include appropriate tests
+
+#### Quality Checks
+Before submitting code, ensure it passes all quality checks:
+```bash
+make format  # Format code
+make lint    # Check linting and types  
+make test    # Run all tests
+```
+
+### Code Review Process
+
+1. All code changes require review before merging
+2. Address reviewer feedback promptly and respectfully
+3. Be open to suggestions and alternative approaches
+4. Ensure CI/CD checks pass before requesting review
+
+## Reporting Issues
+
+When reporting bugs or issues:
+
+1. **Use a clear, descriptive title**
+2. **Provide steps to reproduce** the issue
+3. **Include relevant details** such as:
+   - Operating system and version
+   - Software versions
+   - Error messages and logs
+   - Expected vs. actual behavior
+
+## Feature Requests
+
+When requesting new features:
+
+1. **Explain the use case** - Why is this feature needed?
+2. **Describe the desired behavior** - What should the feature do?
+3. **Consider alternatives** - Are there other ways to achieve the same goal?
+
+## Community Guidelines
+
+- **Be respectful** - Treat all community members with respect
+- **Be constructive** - Provide helpful feedback and suggestions
+- **Be patient** - Remember that everyone is volunteering their time
+- **Follow the code of conduct** - Maintain a welcoming environment for all
+
+## Getting Help
+
+If you need help or have questions:
+
+1. Check the documentation
+2. Search existing issues
+3. Open a new issue with the "question" label
+4. Reach out to maintainers
+
+## Additional Resources
+
+- [Developer Guide](https://docs.ansible.com/ansible/devel/dev_guide/) - Ansible's developer guide for reference
+- [Ansible Contributing Guidelines](https://github.com/ansible/ansible?tab=readme-ov-file#contribute-to-ansible) - Reference contributing guidelines
+
+## Recognition
+
+Contributors who make significant improvements to the project will be recognized in our contributors list and release notes.
+
+Thank you for contributing to Nexus!

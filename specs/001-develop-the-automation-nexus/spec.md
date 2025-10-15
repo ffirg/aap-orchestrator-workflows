@@ -18,7 +18,7 @@
    ✓ Resolved: Authentication via enterprise SSO and role-based access control (FR-021, FR-022)
    ✓ Resolved: Configurable data retention policies (FR-026, FR-027)
 4. Fill User Scenarios & Testing section
-   ✓ 7 detailed use cases provided covering IT Ops, Security Ops, Cloud Ops, Sales, Technical Marketing, AIOps, Product Marketing
+   ✓ 8 detailed use cases provided covering IT Ops, Security Ops, Cloud Ops, CloudOps/FinOps, Sales, Technical Marketing, AIOps, Product Marketing
 5. Generate Functional Requirements
    ✓ 52 testable requirements extracted
 6. Identify Key Entities
@@ -95,6 +95,14 @@ As an enterprise user, I need to create and manage automated workflows that coor
 1. **Given** the scheduled workflow runs nightly, **When** it queries cloud provider services, **Then** the system identifies underutilized resources and generates optimization recommendations
 2. **Given** the engineer receives recommendations to right-size instances, **When** they approve via conversational command, **Then** the workflow automatically executes the right-sizing operations through cloud provider services
 
+#### CloudOps/FinOps - Resource Provisioning
+
+1. **Given** an event triggers the need for a new virtual machine, **When** the automation workflow starts, **Then** an AI agent with an LLM trained on company resource requirements and policies retrieves real-time data on snapshot pricing, regional resource availability, historical region reliability, and regional pairing for redundancy
+2. **Given** the AI agent analyzes all variables and makes a region recommendation, **When** the recommendation is generated, **Then** the system presents the recommended AWS region to a person for review through Slack or the application UX
+3. **Given** the person reviews the AI-generated recommendation, **When** they approve the region selection, **Then** the approved region information is passed as input to an existing Ansible playbook that executes the trusted deterministic automation for deploying the virtual machine
+
+**Note**: This use case demonstrates the power of combining non-deterministic AI decision-making (for complex multi-variable analysis) with deterministic automation (for reliable resource deployment). The AI agent prevents the need to design an untenable decision matrix while remaining reliable at recommending regions based on required conditions.
+
 #### Technical Marketing - Content Syndication
 
 1. **Given** a new technical asset is added to the content management system, **When** the workflow triggers, **Then** the system generates social media copy tailored for technical audiences using LLM services
@@ -132,7 +140,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Steps and sequences adapted to the specific scenario requirements
   - Tool selection based on availability and fitness for the task
   - No hardcoded workflow patterns or fixed automation sequences
-- **FR-005**: System MUST require explicit human approval before executing automation workflows
+- **FR-005**: System MUST require explicit human approval before executing automation workflows. This could include disabling the need for a person to approve a given workflow, which is itself an approval.
 
 #### Security & Sandboxing
 
@@ -155,7 +163,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Conversational interfaces for human approval at designated workflow steps
   - Allow users to approve, reject, or modify recommended actions through conversational prompts
   - Clear calls-to-action within conversational prompts
-- **FR-011**: System MUST support manager approval workflows for sensitive operations
+- **FR-011**: System MUST support assigned approval workflows for sensitive operations
 - **FR-012**: System MUST provide real-time workflow execution monitoring and visualization including:
   - Live status indicators for each workflow step and agent activity
   - Visual representation of workflow progress with real-time updates
@@ -199,15 +207,18 @@ As an enterprise user, I need to create and manage automated workflows that coor
   - Infrastructure monitoring tools for metrics collection and alert handling
   - Corporate directory services for user provisioning and identity management
   - Office productivity suites for user account and license management
+  - Non-deterministic: Any accessible OpenAPI-based REST endpoint and spec (latest major version)
+  - Deterministic: Any accessible remote system with a REST API
+  - Operating systems that support SSH or WinRM
 
 #### LLM Model Management
 
-- **FR-017**: System MUST support configuration of multiple large language model providers including:
-  - Commercial cloud-based models for general automation tasks
-  - Advanced reasoning models for complex analysis and decision-making
-  - Multi-provider aggregation services for model diversity
-  - Multimodal models for processing text, images, and other content types
-  - Self-hosted or private models for sensitive data processing
+- **FR-017**: System MUST support configuration of large language model providers using OpenAI-compatible API interfaces:
+
+  - Primary support for Red Hat AI hosted model services
+  - Support for any OpenAI API-compatible model service endpoints
+  - Model selection from available models within configured providers
+  - Configuration of API endpoints, authentication, and model identifiers
   - Automatic model selection based on task requirements and governance policies
 
 - **FR-018**: System MUST provide configurable model selection criteria including:
@@ -299,6 +310,7 @@ As an enterprise user, I need to create and manage automated workflows that coor
 ### Error Handling and Recovery Requirements
 
 - **FR-030**: System MUST implement comprehensive error handling:
+
   - Retry Policies with configurable exponential backoff for transient failures
   - Circuit Breaker Pattern for automatic isolation of failing external services
   - Timeout Management with configurable timeouts for all external operations

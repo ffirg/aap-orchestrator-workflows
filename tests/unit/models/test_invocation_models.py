@@ -22,15 +22,15 @@ from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nexus.agent_orchestrator.models import Invocation, InvocationListResponse, InvocationStatus
+from nexus.core.models import User, UserRole
 
 
 @pytest.mark.asyncio
-async def test_create_invocation_with_required_fields(test_db_session: AsyncSession) -> None:
+async def test_create_invocation_with_required_fields(test_db_session: AsyncSession, test_user: User) -> None:
     """Test creating an invocation with required fields only."""
-    user_uuid = uuid4()
     invocation = Invocation(
         prompt="Deploy customer service app to production",
-        created_by=user_uuid,
+        created_by=test_user.id,
         session_id="session-001",
         status=InvocationStatus.RUNNING,
     )
@@ -42,7 +42,7 @@ async def test_create_invocation_with_required_fields(test_db_session: AsyncSess
     # Verify required fields
     assert invocation.id is not None
     assert invocation.prompt == "Deploy customer service app to production"
-    assert invocation.created_by == user_uuid
+    assert invocation.created_by == test_user.id
     assert invocation.session_id == "session-001"
     assert invocation.status == "running"
 
@@ -60,14 +60,13 @@ async def test_create_invocation_with_required_fields(test_db_session: AsyncSess
 
 
 @pytest.mark.asyncio
-async def test_create_invocation_with_all_fields(test_db_session: AsyncSession) -> None:
+async def test_create_invocation_with_all_fields(test_db_session: AsyncSession, test_user: User) -> None:
     """Test creating an invocation with all fields populated."""
     now = datetime.now(UTC)
-    user_uuid = uuid4()
 
     invocation = Invocation(
         prompt="Analyze production metrics",
-        created_by=user_uuid,
+        created_by=test_user.id,
         session_id="session-002",
         status=InvocationStatus.COMPLETED,
         started_at=now,
@@ -84,7 +83,7 @@ async def test_create_invocation_with_all_fields(test_db_session: AsyncSession) 
 
     # Verify all fields
     assert invocation.prompt == "Analyze production metrics"
-    assert invocation.created_by == user_uuid
+    assert invocation.created_by == test_user.id
     assert invocation.session_id == "session-002"
     assert invocation.status == "completed"
     assert invocation.started_at == now
@@ -95,11 +94,11 @@ async def test_create_invocation_with_all_fields(test_db_session: AsyncSession) 
 
 
 @pytest.mark.asyncio
-async def test_invocation_status_transitions(test_db_session: AsyncSession) -> None:
+async def test_invocation_status_transitions(test_db_session: AsyncSession, test_user: User) -> None:
     """Test invocation status can be updated."""
     invocation = Invocation(
         prompt="Test workflow",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-003",
         status=InvocationStatus.RUNNING,
     )
@@ -122,11 +121,11 @@ async def test_invocation_status_transitions(test_db_session: AsyncSession) -> N
 
 
 @pytest.mark.asyncio
-async def test_invocation_timestamps(test_db_session: AsyncSession) -> None:
+async def test_invocation_timestamps(test_db_session: AsyncSession, test_user: User) -> None:
     """Test timestamp fields behavior."""
     invocation = Invocation(
         prompt="Test timestamps",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-100",
         status=InvocationStatus.RUNNING,
     )
@@ -154,7 +153,7 @@ async def test_invocation_timestamps(test_db_session: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
-async def test_invocation_jsonb_fields(test_db_session: AsyncSession) -> None:
+async def test_invocation_jsonb_fields(test_db_session: AsyncSession, test_user: User) -> None:
     """Test JSONB fields can store complex data."""
     complex_context = {
         "environment": "production",
@@ -167,7 +166,7 @@ async def test_invocation_jsonb_fields(test_db_session: AsyncSession) -> None:
 
     invocation = Invocation(
         prompt="Complex JSONB test",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-200",
         status=InvocationStatus.RUNNING,
         context_data=complex_context,
@@ -183,25 +182,24 @@ async def test_invocation_jsonb_fields(test_db_session: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
-async def test_query_invocations_by_status(test_db_session: AsyncSession) -> None:
+async def test_query_invocations_by_status(test_db_session: AsyncSession, test_user: User) -> None:
     """Test querying invocations by status."""
-    user_uuid = uuid4()
     # Create multiple invocations with different statuses
     invocation1 = Invocation(
         prompt="Running task 1",
-        created_by=user_uuid,
+        created_by=test_user.id,
         session_id="session-300",
         status=InvocationStatus.RUNNING,
     )
     invocation2 = Invocation(
         prompt="Running task 2",
-        created_by=user_uuid,
+        created_by=test_user.id,
         session_id="session-300",
         status=InvocationStatus.RUNNING,
     )
     invocation3 = Invocation(
         prompt="Completed task",
-        created_by=user_uuid,
+        created_by=test_user.id,
         session_id="session-300",
         status=InvocationStatus.COMPLETED,
     )
@@ -218,20 +216,29 @@ async def test_query_invocations_by_status(test_db_session: AsyncSession) -> Non
 
 
 @pytest.mark.asyncio
-async def test_query_invocations_by_user(test_db_session: AsyncSession) -> None:
+async def test_query_invocations_by_user(test_db_session: AsyncSession, test_user: User) -> None:
     """Test querying invocations by created_by."""
-    user1_uuid = uuid4()
-    user2_uuid = uuid4()
+    # Create a second user for testing
+    user2 = User(
+        username="testuser2",
+        email="testuser2@example.com",
+        full_name="Test User 2",
+        role=UserRole.VIEWER,
+    )
+    test_db_session.add(user2)
+    await test_db_session.commit()
+    await test_db_session.refresh(user2)
+
     # Create invocations for different users
     invocation1 = Invocation(
         prompt="User 1 task",
-        created_by=user1_uuid,
+        created_by=test_user.id,
         session_id="session-400",
         status=InvocationStatus.RUNNING,
     )
     invocation2 = Invocation(
         prompt="User 2 task",
-        created_by=user2_uuid,
+        created_by=user2.id,
         session_id="session-500",
         status=InvocationStatus.RUNNING,
     )
@@ -240,19 +247,19 @@ async def test_query_invocations_by_user(test_db_session: AsyncSession) -> None:
     await test_db_session.commit()
 
     # Query for user1's invocations
-    result = await test_db_session.execute(select(Invocation).where(Invocation.created_by == user1_uuid))  # type: ignore[arg-type]
+    result = await test_db_session.execute(select(Invocation).where(Invocation.created_by == test_user.id))  # type: ignore[arg-type]
     user_invocations = result.scalars().all()
 
     assert len(user_invocations) == 1
-    assert user_invocations[0].created_by == user1_uuid
+    assert user_invocations[0].created_by == test_user.id
 
 
 @pytest.mark.asyncio
-async def test_invocation_repr(test_db_session: AsyncSession) -> None:
+async def test_invocation_repr(test_db_session: AsyncSession, test_user: User) -> None:
     """Test __repr__ method."""
     invocation = Invocation(
         prompt="Test repr",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-600",
         status=InvocationStatus.RUNNING,
     )
@@ -410,8 +417,8 @@ class TestInvocationBaseResourceFields:
         assert invocation.labels["region"] == "us-east-1"
         assert invocation.labels["team"] == "platform"
 
-    def test_invocation_default_labels_none(self) -> None:
-        """Test invocation has None labels by default (from BaseResource)."""
+    def test_invocation_default_labels_empty(self) -> None:
+        """Test invocation has empty dict labels by default (from BaseResource)."""
         invocation = Invocation(
             id=uuid4(),
             prompt="Test default labels",
@@ -422,8 +429,8 @@ class TestInvocationBaseResourceFields:
             updated_at=datetime.now(UTC),
         )
 
-        # BaseResource defaults labels to None, not {}
-        assert invocation.labels is None
+        # BaseResource defaults labels to empty dict {}
+        assert invocation.labels == {}
 
     def test_invocation_with_updated_by(self) -> None:
         """Test invocation with updated_by field."""
@@ -478,25 +485,24 @@ class TestInvocationSortableFields:
 
 
 @pytest.mark.asyncio
-async def test_query_invocations_by_session_id(test_db_session: AsyncSession) -> None:
+async def test_query_invocations_by_session_id(test_db_session: AsyncSession, test_user: User) -> None:
     """Test querying invocations by session_id."""
-    user_uuid = uuid4()
     # Create invocations for different sessions
     invocation1 = Invocation(
         prompt="Session 1 task 1",
-        created_by=user_uuid,
+        created_by=test_user.id,
         session_id="session-alpha",
         status=InvocationStatus.RUNNING,
     )
     invocation2 = Invocation(
         prompt="Session 1 task 2",
-        created_by=user_uuid,
+        created_by=test_user.id,
         session_id="session-alpha",
         status=InvocationStatus.RUNNING,
     )
     invocation3 = Invocation(
         prompt="Session 2 task",
-        created_by=user_uuid,
+        created_by=test_user.id,
         session_id="session-beta",
         status=InvocationStatus.RUNNING,
     )
@@ -513,11 +519,11 @@ async def test_query_invocations_by_session_id(test_db_session: AsyncSession) ->
 
 
 @pytest.mark.asyncio
-async def test_invocation_status_completed(test_db_session: AsyncSession) -> None:
+async def test_invocation_status_completed(test_db_session: AsyncSession, test_user: User) -> None:
     """Test invocation with COMPLETED status."""
     invocation = Invocation(
         prompt="Test completion",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-700",
         status=InvocationStatus.RUNNING,
     )
@@ -537,11 +543,11 @@ async def test_invocation_status_completed(test_db_session: AsyncSession) -> Non
 
 
 @pytest.mark.asyncio
-async def test_invocation_status_failed(test_db_session: AsyncSession) -> None:
+async def test_invocation_status_failed(test_db_session: AsyncSession, test_user: User) -> None:
     """Test invocation with FAILED status."""
     invocation = Invocation(
         prompt="Test failure",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-800",
         status=InvocationStatus.RUNNING,
     )
@@ -563,13 +569,13 @@ async def test_invocation_status_failed(test_db_session: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
-async def test_invocation_error_message_field(test_db_session: AsyncSession) -> None:
+async def test_invocation_error_message_field(test_db_session: AsyncSession, test_user: User) -> None:
     """Test error_message field can store error details."""
     error_msg = "Database connection timeout after 30 seconds. Failed to connect to postgres://db:5432"
 
     invocation = Invocation(
         prompt="Test error message",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-900",
         status=InvocationStatus.FAILED,
         error_message=error_msg,
@@ -612,13 +618,13 @@ async def test_invocation_indexes_exist(test_db_session: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
-async def test_invocation_timestamp_timezone_aware(test_db_session: AsyncSession) -> None:
+async def test_invocation_timestamp_timezone_aware(test_db_session: AsyncSession, test_user: User) -> None:
     """Test that timestamp fields preserve timezone information."""
     now = datetime.now(UTC)
 
     invocation = Invocation(
         prompt="Test timezone awareness",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-1000",
         status=InvocationStatus.RUNNING,
         started_at=now,
@@ -641,14 +647,14 @@ async def test_invocation_timestamp_timezone_aware(test_db_session: AsyncSession
 
 
 @pytest.mark.asyncio
-async def test_invocation_session_id_max_length(test_db_session: AsyncSession) -> None:
+async def test_invocation_session_id_max_length(test_db_session: AsyncSession, test_user: User) -> None:
     """Test session_id field respects max_length constraint."""
     # Create session_id at exactly max length (255 chars)
     max_length_session_id = "s" * 255
 
     invocation = Invocation(
         prompt="Test session_id max length",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id=max_length_session_id,
         status=InvocationStatus.RUNNING,
     )
@@ -662,11 +668,11 @@ async def test_invocation_session_id_max_length(test_db_session: AsyncSession) -
 
 
 @pytest.mark.asyncio
-async def test_invocation_status_default_value(test_db_session: AsyncSession) -> None:
+async def test_invocation_status_default_value(test_db_session: AsyncSession, test_user: User) -> None:
     """Test that status defaults to RUNNING when not specified."""
     invocation = Invocation(
         prompt="Test default status",
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-1100",
         # Note: status not explicitly set
     )
@@ -679,14 +685,14 @@ async def test_invocation_status_default_value(test_db_session: AsyncSession) ->
 
 
 @pytest.mark.asyncio
-async def test_invocation_prompt_max_length(test_db_session: AsyncSession) -> None:
+async def test_invocation_prompt_max_length(test_db_session: AsyncSession, test_user: User) -> None:
     """Test prompt field respects max_length constraint (10000 chars)."""
     # Create prompt at exactly max length (10000 chars)
     max_length_prompt = "a" * 10000
 
     invocation = Invocation(
         prompt=max_length_prompt,
-        created_by=uuid4(),
+        created_by=test_user.id,
         session_id="session-1200",
         status=InvocationStatus.RUNNING,
     )

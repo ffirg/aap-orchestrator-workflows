@@ -500,10 +500,9 @@ components:
         tool_id:
           type: string
           format: uuid
-        tool_name:
+        provider_id:
           type: string
-        provider_name:
-          type: string
+          format: uuid
         user_id:
           type: string
           format: uuid
@@ -513,23 +512,58 @@ components:
         execution_end:
           type: string
           format: date-time
+          nullable: true
         duration_ms:
           type: integer
+          nullable: true
         status:
           type: string
           enum: [running, success, error, timeout]
+        input_parameters:
+          type: object
+          description: Tool input parameters as JSON
+        output_data:
+          type: object
+          nullable: true
+          description: Tool output data as JSON
         error_message:
           type: string
+          nullable: true
         error_code:
           type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        deleted_by:
+          type: string
+          format: uuid
+          nullable: true
       required:
       - id
       - tool_id
-      - tool_name
-      - provider_name
+      - provider_id
       - user_id
       - execution_start
       - status
+      - input_parameters
+      - created_at
+      - created_by
 
     RateLimit:
       type: object

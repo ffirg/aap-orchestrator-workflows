@@ -8,98 +8,98 @@ servers:
 - url: http://localhost:8000/api/v1
   description: Development server
 
+# Reference shared resource schemas
+x-shared-contracts:
+- path: ../006-create-shared-resources/contracts/shared-resources.openapi.yaml
+  namespace: shared
+
 paths:
   /tool-providers:
     get:
       summary: List all registered Tool Providers
       description: Retrieve list of all Tool Providers with optional filtering
       parameters:
-      - name: field[operator]
+      - name: status
         in: query
-        description: |
-          Generic field filtering with operators. Syntax: field[operator]=value
-
-          Supported operators:
-          - eq: equals
-          - ne: not equals
-          - in: in array (comma-separated values)
-          - contains: string contains
-          - startswith: string starts with
-          - endswith: string ends with
-          - gt: greater than
-          - gte: greater than or equal
-          - lt: less than
-          - lte: less than or equal
-          - between: between two values (comma-separated)
-
-          Examples:
-          - ?status[eq]=available
-          - ?name[contains]=widget
-          - ?created_at[lte]=2025-10-03
-          - ?status[in]=available,validating
-          - ?created_at[between]=2025-01-01,2025-12-31
-        schema:
-          type: object
-          additionalProperties:
-            type: string
+        required: false
         style: deepObject
         explode: true
-      - name: limit
-        in: query
-        description: Maximum number of providers to return
         schema:
-          type: integer
-          minimum: 1
-          maximum: 100
-          default: 20
-      - name: cursor
+          allOf:
+          - type: string
+            description: Exact match of the status. ?status=<status>
+          - type: object
+            properties:
+              eq:
+                type: string
+                description: Exact match of the status. ?status[eq]=<status>
+              in:
+                type: string
+                description: Match any of the comma-separated values. ?status[in]=<val1,val2>
+        description: |
+          Filter providers by status.
+          - Exact match: `status=available`
+          - Multiple values: `status[in]=available,validating`
+      - name: provider_type
         in: query
-        description: Cursor for keyset pagination (provider ID to start after)
+        required: false
+        style: deepObject
+        explode: true
         schema:
-          type: string
-          format: uuid
-      - name: include_total
-        in: query
-        description: Include total count in response (may impact performance)
-        schema:
-          type: boolean
-          default: false
+          allOf:
+          - type: string
+            description: Exact match of the provider type. ?provider_type=<type>
+          - type: object
+            properties:
+              eq:
+                type: string
+                description: Exact match of the provider type. ?provider_type[eq]=<type>
+              in:
+                type: string
+                description: Match any of the comma-separated values. ?provider_type[in]=<type1,type2>
+        description: |
+          Filter providers by provider type.
+          - Exact match: `provider_type=mcp`
+          - Multiple types: `provider_type[in]=mcp,python`
+      - $ref: 
+          ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/parameters/limitParam
+      - $ref: 
+          ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/parameters/cursorParam
+      - $ref: 
+          ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/parameters/includeTotalParam
+      - $ref: 
+          ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/parameters/nameFilterParam
+      - $ref: 
+          ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/parameters/createdAtFilterParam
+      - $ref: 
+          ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/parameters/updatedAtFilterParam
+      - $ref: 
+          ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/parameters/labelsFilterParam
       responses:
         '200':
           description: List of Tool Providers
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  providers:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/ToolProvider'
-                  limit:
-                    type: integer
-                    description: Maximum number of items requested
-                  next_cursor:
-                    type: string
-                    format: uuid
-                    description: Cursor for the next page (null if no more pages)
-                    nullable: true
-                  has_more:
-                    type: boolean
-                    description: Whether there are more items available
-                  total:
-                    type: integer
-                    description: Total count (only included if include_total=true)
-                required:
-                - providers
-                - limit
-                - has_more
+                allOf:
+                - $ref: 
+                    ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/ResourcesResponseBase
+                - type: object
+                  properties:
+                    resources:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/ToolProvider'
+                      maxItems: 100
+                  required:
+                  - resources
         '403':
           description: Admin access required
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
 
     post:
       summary: Register new Tool Provider
@@ -109,7 +109,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ToolProviderCreate'
+              $ref: '#/components/schemas/ToolProvider'
       responses:
         '201':
           description: Provider registered successfully
@@ -122,19 +122,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '403':
           description: Admin access required
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '409':
           description: Provider name already exists
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
 
   /tool-providers/{provider_id}:
     get:
@@ -159,13 +162,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '404':
           description: Provider not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
 
     put:
       summary: Update Tool Provider configuration
@@ -182,7 +187,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ToolProviderUpdate'
+              $ref: '#/components/schemas/ToolProvider'
       responses:
         '200':
           description: Provider updated successfully
@@ -195,19 +200,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '403':
           description: Admin access required
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '404':
           description: Provider not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
 
     patch:
       summary: Partially update Tool Provider configuration
@@ -225,7 +233,7 @@ paths:
         content:
           application/merge-patch+json:
             schema:
-              $ref: '#/components/schemas/ToolProviderPatch'
+              $ref: '#/components/schemas/ToolProvider'
       responses:
         '200':
           description: Provider updated successfully
@@ -238,19 +246,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '403':
           description: Admin access required
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '404':
           description: Provider not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
 
     delete:
       summary: Remove Tool Provider
@@ -270,13 +281,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '404':
           description: Provider not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
 
   /tool-providers/{provider_id}/validate:
     post:
@@ -330,13 +343,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '404':
           description: Provider not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
 
   /tool-providers/{provider_id}/refresh-tools:
     post:
@@ -371,158 +386,67 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '403':
           description: Admin access required
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
         '404':
           description: Provider not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: 
+                  ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Error
 
 components:
   schemas:
     ToolProvider:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          maxLength: 100
-        description:
-          type: string
-        provider_type:
-          type: string
-          description: Type of Tool Provider (e.g., mcp, python, rest_api, etc.)
-        configuration:
-          type: object
-          description: Provider-specific configuration
-          additionalProperties: true
-        enabled:
-          type: boolean
-        status:
-          type: string
-          enum: [available, error, validating]
-        last_validated_at:
-          type: string
-          format: date-time
-        validation_error:
-          type: string
-        created_at:
-          type: string
-          format: date-time
-        created_by:
-          type: string
-          format: uuid
-        updated_at:
-          type: string
-          format: date-time
-          nullable: true
-        updated_by:
-          type: string
-          format: uuid
-          nullable: true
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-        deleted_by:
-          type: string
-          format: uuid
-          nullable: true
-        tool_count:
-          type: integer
-      required:
-      - id
-      - name
-      - provider_type
-      - configuration
-      - enabled
-      - status
-      - created_at
-      - created_by
+      allOf:
+      - $ref: 
+          ../006-create-shared-resources/contracts/shared-resources.openapi.yaml#/components/schemas/Resource
+      - type: object
+        properties:
+          configuration:
+            description: Provider-specific configuration
+            oneOf:
+            - $ref: '#/components/schemas/MCPConfiguration'
+          enabled:
+            type: boolean
+            default: true
+          status:
+            type: string
+            enum: [available, error, validating]
+            default: validating
+          last_validated_at:
+            type: string
+            format: date-time
+            nullable: true
+          validation_error:
+            type: string
+            nullable: true
+          tool_count:
+            type: integer
+            minimum: 0
+            default: 0
+        required:
+        - configuration
 
-    ToolProviderCreate:
-      type: object
-      properties:
-        name:
-          type: string
-          maxLength: 100
-        description:
-          type: string
-        provider_type:
-          type: string
-          description: Type of Tool Provider (e.g., mcp, python, rest_api, etc.)
-        configuration:
-          type: object
-          description: Provider-specific configuration
-          additionalProperties: true
-      required:
-      - name
-      - provider_type
-      - configuration
-
-    ToolProviderUpdate:
-      type: object
-      properties:
-        name:
-          type: string
-          maxLength: 100
-        description:
-          type: string
-        configuration:
-          type: object
-          description: Provider-specific configuration including provider_type
-          properties:
-            provider_type:
-              type: string
-              description: Type of Tool Provider (e.g., mcp, python, rest_api, etc.)
-          required:
-          - provider_type
-          additionalProperties: true
-        enabled:
-          type: boolean
-        status:
-          type: string
-          enum: [available, error]
-
-    ToolProviderPatch:
-      type: object
-      description: JSON Merge Patch for partial updates (RFC 7396). Only provided
-        fields will be updated.
-      properties:
-        name:
-          type: string
-          maxLength: 100
-        description:
-          type: string
-        configuration:
-          type: object
-          description: Provider-specific configuration (will be merged with existing
-            configuration)
-          additionalProperties: true
-        enabled:
-          type: boolean
-        status:
-          type: string
-          enum: [available, error]
-
-    Error:
-      type: object
-      properties:
-        error:
-          type: string
-        message:
-          type: string
-        details:
-          type: object
-      required:
-      - error
-      - message
+    MCPConfiguration:
+      allOf:
+      - type: object
+        properties:
+          provider_type:
+            const: mcp
+          base_url:
+            type: string
+            format: uri
+          api_key:
+            type: string
+        required:
+        - base_url
+        - api_key

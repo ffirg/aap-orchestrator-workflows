@@ -17,12 +17,13 @@ from nexus.tool_manager.lib.exceptions import (
     ProviderNotFoundError,
     ValidationError,
 )
+from nexus.tool_manager.lib.providers import ProviderFactory, get_provider_factory
 from nexus.tool_manager.models import ToolProviderListParams
 from nexus.tool_manager.models.tool_provider import (
-    ToolProvider,
     ToolProviderCreate,
     ToolProviderListResponse,
     ToolProviderPatch,
+    ToolProviderWithConfiguration,
 )
 from nexus.tool_manager.models.tool_provider_refresh_result import ToolProviderRefreshResult
 from nexus.tool_manager.models.tool_provider_validation_result import ToolProviderValidationResult
@@ -33,29 +34,12 @@ router = APIRouter(prefix="/tool-providers", tags=["tool-providers"])
 logger = logging.getLogger(__name__)
 
 
-def _create_tool_provider_service(db: AsyncSession, current_user: User, request: Request) -> ToolProviderService:
-    """Create a ToolProviderService instance.
-
-    This function can be patched in tests to return a service with mock providers registered.
-
-    Args:
-        db: Database session
-        current_user: Current authenticated user
-        request: FastAPI request object (to access app.state.provider_factory)
-
-    Returns:
-        ToolProviderService instance
-
-    """
-    provider_factory = request.app.state.provider_factory
-    return ToolProviderService(db, current_user, provider_factory)
-
-
 @router.get("")
 async def list_tool_providers(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
     params: Annotated[ToolProviderListParams, Query()],
 ) -> ToolProviderListResponse:
     """List tool providers with filtering, sorting, and pagination.
@@ -65,7 +49,6 @@ async def list_tool_providers(
     - status: Filter by provider status (status=validating|available|error)
     - enabled: Filter by enabled status (enabled=true|false)
     - provider_type: Filter by provider type (provider_type=openapi)
-    - configuration.base_url: Filter by base URL (configuration.base_url[contains]=localhost)
     - labels: Filter by labels using bracket notation (labels[environment]=production)
 
     Uses cursor-based pagination for scalability and consistency.
@@ -74,6 +57,7 @@ async def list_tool_providers(
         request: FastAPI request object containing query parameters
         db: Database session
         current_user: Current authenticated user
+        provider_factory: Tool Provider factory
         params: Query parameters for pagination and filtering
 
     Returns:
@@ -83,7 +67,7 @@ async def list_tool_providers(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         return await service.list_providers(
@@ -104,21 +88,21 @@ async def list_tool_providers(
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_tool_provider(
-    request: Request,
     provider_create: ToolProviderCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
-) -> ToolProvider:
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
+) -> ToolProviderWithConfiguration:
     """Register a new Tool Provider.
 
     Creates a new tool provider with the specified configuration.
     The provider starts in 'validating' status.
 
     Args:
-        request: FastAPI request object containing query parameters
         provider_create: Provider configuration and metadata
         db: Database session
         current_user: Authenticated user (admin access required)
+        provider_factory: Tool Provider factory
 
     Returns:
         Created ToolProvider instance
@@ -130,7 +114,7 @@ async def create_tool_provider(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         return await service.create_provider(provider_create)
@@ -149,21 +133,21 @@ async def create_tool_provider(
 
 @router.get("/{provider_id}")
 async def get_tool_provider(
-    request: Request,
     provider_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
-) -> ToolProvider:
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
+) -> ToolProviderWithConfiguration:
     """Get Tool Provider details by ID.
 
     Returns detailed information about a specific Tool Provider including
     configuration, status, and metadata.
 
     Args:
-        request: FastAPI request object containing query parameters
         provider_id: UUID of the provider to retrieve
         db: Database session
         current_user: Authenticated user (admin access required)
+        provider_factory: Tool Provider factory
 
     Returns:
         ToolProvider instance with full details
@@ -175,7 +159,7 @@ async def get_tool_provider(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         return await service.get_provider(provider_id)
@@ -190,23 +174,23 @@ async def get_tool_provider(
 
 @router.put("/{provider_id}")
 async def update_tool_provider(
-    request: Request,
     provider_id: UUID,
     provider_update: ToolProviderCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
-) -> ToolProvider:
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
+) -> ToolProviderWithConfiguration:
     """Update Tool Provider configuration (complete replacement).
 
     Performs a complete replacement of the provider configuration.
     All fields in the request body will replace existing values.
 
     Args:
-        request: FastAPI request object containing query parameters
         provider_id: UUID of the provider to update
         provider_update: New provider configuration
         db: Database session
         current_user: Authenticated user (admin access required)
+        provider_factory: Tool Provider factory
 
     Returns:
         Updated ToolProvider instance
@@ -218,7 +202,7 @@ async def update_tool_provider(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         return await service.update_provider(provider_id, provider_update)
@@ -237,23 +221,23 @@ async def update_tool_provider(
 
 @router.patch("/{provider_id}")
 async def patch_tool_provider(
-    request: Request,
     provider_id: UUID,
     provider_patch: ToolProviderPatch,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
-) -> ToolProvider:
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
+) -> ToolProviderWithConfiguration:
     """Patch Tool Provider.
 
     Performs a partial update of the provider configuration.
     Only provided fields are updated, configuration objects are replaced.
 
     Args:
-        request: FastAPI request object containing query parameters
         provider_id: UUID of the provider to patch
         provider_patch: Partial update data
         db: Database session
         current_user: Authenticated user (admin access required)
+        provider_factory: Tool Provider factory
 
     Returns:
         Updated ToolProvider instance
@@ -265,7 +249,7 @@ async def patch_tool_provider(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         return await service.patch_provider(provider_id, provider_patch)
@@ -286,10 +270,10 @@ async def patch_tool_provider(
 
 @router.delete("/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_tool_provider(
-    request: Request,
     provider_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
 ) -> None:
     """Remove Tool Provider and all associated tools.
 
@@ -297,10 +281,10 @@ async def delete_tool_provider(
     The provider will no longer be accessible but remains in the database.
 
     Args:
-        request: FastAPI request object containing query parameters
         provider_id: UUID of the provider to delete
         db: Database session
         current_user: Authenticated user (admin access required)
+        provider_factory: Tool Provider factory
 
     Raises:
         HTTPException: 404 if provider not found, 403 for auth
@@ -309,7 +293,7 @@ async def delete_tool_provider(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         await service.delete_provider(provider_id)
@@ -324,10 +308,10 @@ async def delete_tool_provider(
 
 @router.post("/{provider_id}/validate")
 async def validate_tool_provider(
-    request: Request,
     provider_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
 ) -> ToolProviderValidationResult:
     """Validate Tool Provider connection and capabilities.
 
@@ -335,10 +319,10 @@ async def validate_tool_provider(
     Updates the provider status based on validation results.
 
     Args:
-        request: FastAPI request object containing query parameters
         provider_id: UUID of the provider to validate
         db: Database session
         current_user: Authenticated user (admin access required)
+        provider_factory: Tool Provider factory
 
     Returns:
         Validation result with status and capability details (always 200)
@@ -350,7 +334,7 @@ async def validate_tool_provider(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         return await service.validate_provider(provider_id)
@@ -365,10 +349,10 @@ async def validate_tool_provider(
 
 @router.post("/test")
 async def validate_tool_provider_definition(
-    request: Request,
     provider_create: ToolProviderCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
 ) -> ToolProviderValidationResult:
     """Test Tool Provider definition without saving to database.
 
@@ -376,10 +360,10 @@ async def validate_tool_provider_definition(
     This endpoint allows testing provider definitions before registering them.
 
     Args:
-        request: FastAPI request object containing query parameters
         provider_create: Provider configuration to test
         db: Database session (used for adapter resolution)
         current_user: Authenticated user (admin access required)
+        provider_factory: Tool Provider factory
 
     Returns:
         ToolProviderValidationResult with test results (always 200)
@@ -391,7 +375,7 @@ async def validate_tool_provider_definition(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         return await service.validate_provider_definition(provider_create)
@@ -405,10 +389,10 @@ async def validate_tool_provider_definition(
 
 @router.post("/{provider_id}/refresh-tools")
 async def refresh_provider_tools(
-    request: Request,
     provider_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    provider_factory: Annotated[ProviderFactory, Depends(get_provider_factory)],
 ) -> ToolProviderRefreshResult:
     """Refresh tools from Tool Provider.
 
@@ -416,10 +400,10 @@ async def refresh_provider_tools(
     Creates new tools, updates existing ones, and disables missing tools.
 
     Args:
-        request: FastAPI request object containing query parameters
         provider_id: UUID of the provider to refresh
         db: Database session
         current_user: Authenticated user (admin access required)
+        provider_factory: Tool Provider factory
 
     Returns:
         Refresh statistics including counts and timestamp
@@ -431,7 +415,7 @@ async def refresh_provider_tools(
     # TODO(manstis): Implement proper admin role checking: https://issues.redhat.com/browse/AAP-56797
     # For now, allowing all authenticated users
 
-    service = _create_tool_provider_service(db, current_user, request)
+    service = ToolProviderService(db, current_user, provider_factory)
 
     try:
         return await service.refresh_tools(provider_id)

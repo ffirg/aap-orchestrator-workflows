@@ -86,8 +86,8 @@ Issues = "https://github.com/automation-nexus/nexus/issues"
 packages = ["src/nexus"]
 
 [tool.hatch.build.targets.sdist]
-include = [
-    "src/nexus/**",
+only-include = [
+    "src/nexus",
     "README.md",
     "LICENSE",
     "uv.lock",

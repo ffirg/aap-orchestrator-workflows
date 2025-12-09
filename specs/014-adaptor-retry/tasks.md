@@ -1,6 +1,6 @@
 # Tasks: LLM Adapter Retry and Recovery Mechanisms
 
-**Input**: Design documents from `/home/alex/repos/redhat/ansible/nexus/nexus/worktrees/feat1/specs/014-adaptor-retry/`
+**Input**: Design documents from `/specs/014-adaptor-retry/`
 **Prerequisites**: plan.md, research.md, data-model.md, quickstart.md
 
 ## Task Dependency Visualization

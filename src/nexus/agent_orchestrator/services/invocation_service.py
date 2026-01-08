@@ -1,20 +1,34 @@
-"""Service layer for invocation business logic."""
+"""Service layer for invocation business logic.
+
+The InvocationService orchestrates:
+- File validation and storage via FileManager
+- Document conversion scheduling
+- Invocation creation and management
+
+Key design decisions:
+- Uses FileManager for all file operations (encapsulation principle)
+- Stores file_ids in context_data, not full file_metadata
+- Orchestrates conversion and execution flow:
+  * file_ids only (pre-converted): validate via FileManager, execute directly
+  * Files uploaded at runtime: create FileMetadata, convert, then execute
+  * Both file_ids AND uploads: validate file_ids, convert new files, execute with all
+"""
 
 import logging
 from collections.abc import AsyncGenerator, Callable, Iterable
 from datetime import UTC, datetime
-from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import BackgroundTasks, UploadFile
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from nexus.agent_orchestrator.executor import InvocationExecutor, get_invocation_executor
 from nexus.agent_orchestrator.models import Invocation, InvocationListResponse, InvocationStatus
 from nexus.agent_orchestrator.models.request import CancellationResult
-from nexus.core.constants import CONTEXT_KEY, CONTEXT_KEY_FILE_METADATA
+from nexus.api.db.session import get_db
+from nexus.core.constants import CONTEXT_KEY_FILE_IDS
 from nexus.core.models import User
 from nexus.core.services import BaseService
-from nexus.core.services.extensions import ConvertResourceMixin
 from nexus.files import FileManager, FileMetadata, get_file_manager
 from nexus.files import utils as file_utils
 from nexus.files.document_conversion.tasks import (
@@ -23,20 +37,6 @@ from nexus.files.document_conversion.tasks import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-class InvocationServiceConvertResourceMixin(ConvertResourceMixin):
-    """Mixin for cleaning Invocation metadata before returning from API."""
-
-    def convert_resource(self, resource: Invocation) -> Invocation:  # type: ignore[override]
-        """Clean Invocation metadata."""
-        invocation_dict: dict[str, Any] = resource.model_dump()
-        # Exclude internal filesystem paths for security - never expose in API
-        for fm in invocation_dict[CONTEXT_KEY][CONTEXT_KEY_FILE_METADATA]:
-            fm.pop("file_path", None)
-            fm.pop("converted_content_path", None)
-
-        return Invocation.model_validate(invocation_dict)
 
 
 class InvocationService(BaseService):
@@ -51,11 +51,14 @@ class InvocationService(BaseService):
         session: AsyncSession,
         user: User,
         background_tasks: BackgroundTasks | None = None,
-        session_factory: Callable[[], AsyncGenerator[AsyncSession, None]] | None = None,
+        session_factory: Callable[[], AsyncGenerator[AsyncSession, None]] = get_db,
         document_conversion_task_factory: Callable[
-            [Callable[[], AsyncGenerator[AsyncSession, None]] | None], DocumentConversionTask
+            [Callable[[], AsyncGenerator[AsyncSession, None]]], DocumentConversionTask
         ] = get_document_conversion_task,
         file_manager_factory: Callable[[], FileManager] = get_file_manager,
+        invocation_executor_factory: Callable[
+            [Callable[[], AsyncGenerator[AsyncSession, None]]], InvocationExecutor
+        ] = get_invocation_executor,
     ) -> None:
         """Initialize service with database session.
 
@@ -63,16 +66,18 @@ class InvocationService(BaseService):
             session: Database session for queries
             user: Current authenticated user
             background_tasks: Optional FastAPI background tasks for document conversion
-            session_factory: Optional session factory for DocumentConversionTask (defaults to get_db)
+            session_factory: Session factory for background tasks (defaults to get_db)
             document_conversion_task_factory: Factory function for creating a DocumentConversionTask
             file_manager_factory: Factory function for creating FileManager
+            invocation_executor_factory: Factory function for creating InvocationExecutor
 
         """
-        super().__init__(session, user, convert_resource_mixin=InvocationServiceConvertResourceMixin())
+        super().__init__(session, user)
         self.file_manager = file_manager_factory()
         self.background_tasks = background_tasks
         self.session_factory = session_factory
         self.document_conversion_task = document_conversion_task_factory(session_factory)
+        self.invocation_executor = invocation_executor_factory(session_factory)
 
     async def _handle_file_uploads(self, files: list[UploadFile]) -> list[FileMetadata]:
         if not files:
@@ -82,23 +87,75 @@ class InvocationService(BaseService):
         # FileManager handles cleanup if validation/storage fails
         return await self.file_manager.validate_and_save_files(files=files)
 
-    def _schedule_background_tasks(self, invocation_id: UUID) -> None:
-        # Schedule background task for document conversion if provided
+    async def _validate_file_ids(self, file_ids: list[str]) -> list[FileMetadata]:
+        """Validate that file_ids reference existing FileMetadata records.
+
+        Args:
+            file_ids: List of file UUIDs (as strings) to validate
+
+        Returns:
+            List of FileMetadata records for the validated file_ids
+
+        Raises:
+            ValueError: If any file_ids are not found
+
+        """
+        if not file_ids:
+            return []
+
+        # Convert strings to UUIDs at the boundary
+        uuid_ids = [UUID(fid) for fid in file_ids]
+        existing_files = await self.file_manager.get_files_metadata(uuid_ids, self.session)
+        found_ids = {str(f.id) for f in existing_files}
+        missing = set(file_ids) - found_ids
+        if missing:
+            msg = f"Files not found: {missing}"
+            raise ValueError(msg)
+
+        return existing_files
+
+    def _schedule_conversion_tasks(
+        self,
+        file_ids: list[str],
+        invocation_id: UUID,
+    ) -> None:
+        """Schedule document conversion for files that need conversion.
+
+        Args:
+            file_ids: List of file UUIDs (as strings) to convert
+            invocation_id: Invocation ID for logging
+
+        """
+        if not self.background_tasks or not file_ids:
+            return
+
+        for file_id_str in file_ids:
+            file_id = UUID(file_id_str)
+            logger.info(
+                "Scheduling document conversion (file_id=%s, invocation_id=%s)",
+                file_id,
+                invocation_id,
+            )
+            self.background_tasks.add_task(self.document_conversion_task.convert, file_id)
+
+        logger.info(
+            "Scheduled %d document conversion tasks (invocation_id=%s)",
+            len(file_ids),
+            invocation_id,
+        )
+
+    def _schedule_execution_task(self, invocation_id: UUID) -> None:
+        """Schedule invocation execution as a background task.
+
+        Args:
+            invocation_id: ID of the invocation to execute
+
+        """
         if not self.background_tasks:
             return
 
-        logger.info(
-            "Scheduling document conversion background task (invocation_id=%s)",
-            invocation_id,
-        )
-
-        # Schedule the actual document conversion background task
-        self.background_tasks.add_task(self.document_conversion_task.convert, invocation_id)
-
-        logger.info(
-            "Document conversion background task scheduled (invocation_id=%s)",
-            invocation_id,
-        )
+        logger.info("Scheduling invocation execution (invocation_id=%s)", invocation_id)
+        self.background_tasks.add_task(self.invocation_executor.execute_invocation, invocation_id)
 
     async def create_invocation(
         self,
@@ -109,32 +166,61 @@ class InvocationService(BaseService):
     ) -> Invocation:
         """Create a new invocation.
 
+        Orchestrates file handling and execution scheduling:
+        - file_ids only (pre-converted): validate via FileManager, execute directly
+        - Files uploaded at runtime: create FileMetadata, convert, then execute
+        - Both file_ids AND uploads: validate file_ids, convert new files, execute with all
+        - No files: execute directly
+
         Args:
             prompt: Natural language prompt
             session_id: Session identifier
-            context_data: Optional context data
-            files: Optional list of file uploads
+            context_data: Optional context data (may contain file_ids)
+            files: Optional list of file uploads (runtime upload)
 
         Returns:
             Created invocation
 
         Raises:
             ValidationError: If file validation fails (count, size, MIME type)
+            ValueError: If file_ids reference non-existent files
             OSError: If file storage fails (disk full, permission denied, I/O error)
 
         """
-        # Generate invocation ID upfront for file naming
+        # Generate invocation ID upfront
         invocation_id = uuid4()
 
-        # Process files if provided - validate BEFORE creating invocation
-        final_context_data = context_data or {}
-        file_metadata_list: list[FileMetadata] = await self._handle_file_uploads(files or [])
+        # Extract existing file_ids from context_data
+        final_context_data = dict(context_data or {})
+        raw_file_ids = final_context_data.get(CONTEXT_KEY_FILE_IDS, [])
+        existing_file_ids: list[str] = list(raw_file_ids) if isinstance(raw_file_ids, list) else []
 
-        # Build file_metadata array for context_data
-        # Use mode="json" to serialize UUIDs and enums properly for JSONB storage
-        final_context_data[CONTEXT_KEY_FILE_METADATA] = [fm.model_dump(mode="json") for fm in file_metadata_list]
+        # Validate existing file_ids reference real files
+        if existing_file_ids:
+            await self._validate_file_ids(existing_file_ids)
+            logger.info(
+                "Validated %d pre-uploaded files (invocation_id=%s)",
+                len(existing_file_ids),
+                invocation_id,
+            )
 
-        # Create invocation (single code path for both file and non-file cases)
+        # Process runtime file uploads
+        new_file_metadata_list: list[FileMetadata] = await self._handle_file_uploads(files or [])
+        new_file_ids: list[str] = [str(fm.id) for fm in new_file_metadata_list]
+
+        # Persist new FileMetadata records to database (they need to exist before conversion)
+        for metadata in new_file_metadata_list:
+            self.session.add(metadata)
+
+        # Merge all file_ids for context_data
+        all_file_ids = existing_file_ids + new_file_ids
+
+        # Store only file_ids in context_data (not full metadata)
+        # FileMetadata is queried from the FileMetadata table by UploadedFileRetriever
+        if all_file_ids:
+            final_context_data[CONTEXT_KEY_FILE_IDS] = all_file_ids
+
+        # Create invocation
         try:
             invocation = Invocation(
                 id=invocation_id,
@@ -149,27 +235,40 @@ class InvocationService(BaseService):
             await self.session.refresh(invocation)
 
             logger.info(
-                "Invocation created successfully (invocation_id=%s)",
+                "Invocation created successfully (invocation_id=%s, file_count=%d)",
                 invocation_id,
+                len(all_file_ids),
             )
 
         except Exception:
             # Database commit failed - cleanup saved files if any
-            if len(file_metadata_list):
+            if new_file_metadata_list:
                 logger.warning(
                     "Invocation creation failed, cleaning up %d saved files",
-                    len(file_metadata_list),
+                    len(new_file_metadata_list),
                 )
-                saved_file_paths = [fm.file_path for fm in file_metadata_list]
+                saved_file_paths = [fm.file_path for fm in new_file_metadata_list]
                 await file_utils.cleanup_files(saved_file_paths, context="after DB failure")
             raise
 
-        finally:
-            # Invocation created successfully
-            # Execution will be handled by InvocationExecutionService via background tasks
-            self._schedule_background_tasks(invocation_id)
+        # Schedule background tasks AFTER successful commit
+        # Orchestration logic:
+        # - If new files uploaded: convert them, then execute
+        # - If only pre-uploaded file_ids: execute directly (already converted)
+        # - If no files: execute directly
+        if new_file_ids:
+            # Schedule conversion for new files
+            # Note: Execution is triggered by conversion completion (not implemented here yet)
+            # For now, we schedule execution after conversion tasks
+            self._schedule_conversion_tasks(new_file_ids, invocation_id)
+            # TODO(nexus): Implement conversion->execution chaining https://issues.redhat.com/browse/AAP-61184
+            # For now, schedule execution as well (files may still be converting)
+            self._schedule_execution_task(invocation_id)
+        else:
+            # No new uploads - execute directly
+            self._schedule_execution_task(invocation_id)
 
-        return InvocationServiceConvertResourceMixin().convert_resource(invocation)
+        return invocation
 
     async def get_invocation(self, invocation_id: UUID) -> Invocation | None:
         """Get invocation by ID including result.
@@ -184,8 +283,7 @@ class InvocationService(BaseService):
             Invocation with result data if found, None otherwise
 
         """
-        invocation: Invocation | None = await self.session.get(Invocation, invocation_id)
-        return InvocationServiceConvertResourceMixin().convert_resource(invocation) if invocation else None
+        return await self.session.get(Invocation, invocation_id)
 
     async def cancel_invocation(self, invocation_id: UUID, reason: str = "User cancelled") -> CancellationResult:
         """Cancel a running invocation.
@@ -243,13 +341,31 @@ class InvocationService(BaseService):
         logger.info("Invocation cancelled successfully (invocation_id=%s, reason=%s)", invocation_id, reason)
         return CancellationResult.SUCCESS
 
+    async def _cleanup_files_from_paths(self, files_to_cleanup: list[str], invocation_id: UUID) -> None:
+        """Clean up files from given paths (best-effort)."""
+        if not files_to_cleanup:
+            logger.debug("No file paths found to clean up for invocation %s", invocation_id)
+            return
+
+        logger.info(
+            "Cleaning up %d files for cancelled invocation %s",
+            len(files_to_cleanup),
+            invocation_id,
+        )
+        try:
+            await file_utils.cleanup_files(files_to_cleanup, context="after invocation cancellation")
+        except Exception:
+            logger.exception(
+                "File cleanup failed for cancelled invocation %s, but cancellation will proceed",
+                invocation_id,
+            )
+
     async def _cleanup_invocation_files(self, invocation: Invocation) -> None:
         """Clean up uploaded and converted files associated with an invocation.
 
-        This method extracts file paths from the invocation's context_data and
-        attempts to delete them from storage. It handles both:
-        - Original uploaded files (file_path)
-        - Converted files (conversion.output_path)
+        This method extracts file_ids from the invocation's context_data,
+        retrieves FileMetadata records from the database, and cleans up
+        both original uploaded files and converted files.
 
         Args:
             invocation: The invocation whose files should be cleaned up
@@ -259,48 +375,36 @@ class InvocationService(BaseService):
             file deletion fails. Errors are logged for debugging.
 
         """
-        if not invocation.context_data or CONTEXT_KEY_FILE_METADATA not in invocation.context_data:
+        if not invocation.context_data:
+            logger.debug("No context_data for invocation %s", invocation.id)
+            return
+
+        file_id_strs = invocation.context_data.get(CONTEXT_KEY_FILE_IDS, [])
+        if not file_id_strs:
             logger.debug("No files to clean up for invocation %s", invocation.id)
             return
 
-        file_metadata_list = invocation.context_data[CONTEXT_KEY_FILE_METADATA]
-        if not file_metadata_list:
-            logger.debug("Empty file metadata list for invocation %s", invocation.id)
+        if not isinstance(file_id_strs, list):
+            logger.warning("file_ids is not a list for invocation %s", invocation.id)
             return
 
-        # Type guard: ensure file_metadata_list is actually a list
-        if not isinstance(file_metadata_list, list):
-            logger.warning("file_metadata is not a list for invocation %s", invocation.id)
+        # Convert strings to UUIDs at the boundary
+        file_ids = [UUID(fid) for fid in file_id_strs]
+
+        # Get file metadata from database via FileManager
+        file_metadata_records = await self.file_manager.get_files_metadata(file_ids, self.session)
+        if not file_metadata_records:
+            logger.debug("No FileMetadata records found for invocation %s", invocation.id)
             return
 
         files_to_cleanup: list[str] = []
+        for metadata in file_metadata_records:
+            if metadata.file_path:
+                files_to_cleanup.append(metadata.file_path)
+            if metadata.converted_content_path:
+                files_to_cleanup.append(metadata.converted_content_path)
 
-        # Collect file paths that need cleanup
-        for file_metadata in file_metadata_list:
-            # Type check: ensure we have a dict-like object
-            if not isinstance(file_metadata, dict):
-                logger.warning("Skipping non-dict file metadata for invocation %s", invocation.id)
-                continue
-            # Add original uploaded file
-            if "file_path" in file_metadata:
-                files_to_cleanup.append(file_metadata["file_path"])
-
-            # Add converted file if it exists
-            if file_metadata.get("converted_content_path"):
-                files_to_cleanup.append(file_metadata["converted_content_path"])
-
-        if files_to_cleanup:
-            logger.info("Cleaning up %d files for cancelled invocation %s", len(files_to_cleanup), invocation.id)
-            try:
-                await file_utils.cleanup_files(files_to_cleanup, context="after invocation cancellation")
-            except Exception:
-                # File cleanup should not prevent successful cancellation
-                # This is a best-effort cleanup - log the error but continue
-                logger.exception(
-                    "File cleanup failed for cancelled invocation %s, but cancellation will proceed", invocation.id
-                )
-        else:
-            logger.debug("No file paths found to clean up for invocation %s", invocation.id)
+        await self._cleanup_files_from_paths(files_to_cleanup, invocation.id)
 
     async def list_invocations(
         self,

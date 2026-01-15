@@ -330,6 +330,55 @@ class TemporalExecutionService:
             logger.exception("Failed to terminate workflow %s", temporal_workflow_id)
             raise
 
+    async def send_activity_signal(
+        self,
+        temporal_workflow_id: str,
+        activity_id: str,
+        signal_data: dict[str, Any],
+    ) -> None:
+        """Send a signal to a specific activity in a workflow.
+
+        This method sends a signal to the workflow's activity_signal handler,
+        which stores the signal data for the specified activity to process.
+
+        Args:
+            temporal_workflow_id: Temporal workflow ID
+            activity_id: Activity ID from workflow definition
+            signal_data: Signal payload data (arbitrary JSON structure)
+
+        Raises:
+            Exception: If signal fails to send
+
+        """
+        try:
+            handle = self.temporal_client.get_workflow_handle(temporal_workflow_id)
+
+            logger.info(
+                "Sending signal to activity %s in workflow %s",
+                activity_id,
+                temporal_workflow_id,
+            )
+
+            # Send signal to the workflow's activity_signal handler
+            await handle.signal(
+                "activity_signal",
+                args=[activity_id, signal_data],
+            )
+
+            logger.info(
+                "Signal sent successfully to activity %s in workflow %s",
+                activity_id,
+                temporal_workflow_id,
+            )
+
+        except Exception:
+            logger.exception(
+                "Failed to send signal to activity %s in workflow %s",
+                activity_id,
+                temporal_workflow_id,
+            )
+            raise
+
 
 async def create_temporal_execution_service(
     temporal_address: str | None = None,

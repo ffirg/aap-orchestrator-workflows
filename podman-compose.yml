@@ -32,7 +32,7 @@ services:
       retries: 5
 
   nexus-ui:
-    image: ${NEXUS_UI_IMAGE:-ghcr.io/automation-nexus/nexus-ui}:${NEXUS_UI_VERSION:-latest}
+    image: ${NEXUS_UI_IMAGE:-quay.io/ansible/nexus-ui}:${NEXUS_UI_VERSION:-latest}
     restart: unless-stopped
     ports:
       - ${NEXUS_UI_PORT:-8080}:80

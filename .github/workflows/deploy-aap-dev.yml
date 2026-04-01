@@ -85,6 +85,9 @@ jobs:
           path: aap-dev/src/2.7/nexus-ui
           token: ${{ steps.token-nexus.outputs.token }}
 
+      - name: Install dependencies
+        run: sudo apt-get install -y make
+
       - name: Install kubectl
         uses: azure/setup-kubectl@v4
 

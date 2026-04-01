@@ -85,6 +85,9 @@ jobs:
           path: aap-dev/src/2.7/nexus-ui
           token: ${{ steps.token-nexus.outputs.token }}
 
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
       - name: Deploy
         working-directory: aap-dev
         env:

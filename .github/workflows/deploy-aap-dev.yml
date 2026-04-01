@@ -1,0 +1,118 @@
+---
+name: Deploy Nexus with aap-dev
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_mode:
+        description: "Deployment mode: standalone (nexus + datastores only) or aap (nexus + full AAP stack)"
+        required: true
+        default: standalone
+        type: choice
+        options:
+          - standalone
+          - aap
+      aap_dev_ref:
+        description: "aap-dev git ref (branch, tag, or SHA)"
+        required: false
+        default: main
+        type: string
+      nexus_ref:
+        description: "Nexus git ref (branch, tag, or SHA)"
+        required: false
+        default: main
+        type: string
+      nexus_ui_ref:
+        description: "Nexus UI git ref (branch, tag, or SHA)"
+        required: false
+        default: main
+        type: string
+      ao_version:
+        description: "quay.io/ansible/nexus image tag — base image for API and worker"
+        required: false
+        default: latest
+        type: string
+      ao_ui_version:
+        description: "quay.io/ansible/nexus-ui image tag — base image for UI"
+        required: false
+        default: latest
+        type: string
+
+jobs:
+  deploy:
+    name: Deploy Nexus (${{ inputs.deployment_mode }})
+    runs-on: aap-dev
+
+    steps:
+      - name: Generate token for ansible org
+        id: token-ansible
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ansible
+          repositories: aap-dev
+
+      - name: Generate token for automation-nexus org
+        id: token-nexus
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: automation-nexus
+          repositories: nexus-ui
+
+      - name: Checkout aap-dev
+        uses: actions/checkout@v4
+        with:
+          repository: ansible/aap-dev
+          ref: ${{ inputs.aap_dev_ref }}
+          path: aap-dev
+          token: ${{ steps.token-ansible.outputs.token }}
+
+      - name: Checkout Nexus source
+        uses: actions/checkout@v4
+        with:
+          repository: automation-nexus/nexus
+          ref: ${{ inputs.nexus_ref }}
+          path: aap-dev/src/2.7/nexus
+
+      - name: Checkout Nexus UI source
+        uses: actions/checkout@v4
+        with:
+          repository: automation-nexus/nexus-ui
+          ref: ${{ inputs.nexus_ui_ref }}
+          path: aap-dev/src/2.7/nexus-ui
+          token: ${{ steps.token-nexus.outputs.token }}
+
+      - name: Deploy
+        working-directory: aap-dev
+        env:
+          AO_VERSION: ${{ inputs.ao_version }}
+          AO_UI_VERSION: ${{ inputs.ao_ui_version }}
+        run: |
+          if [ "${{ inputs.deployment_mode }}" = "standalone" ]; then
+            make ao &
+          else
+            make AO=true aap &
+          fi
+
+      - name: Wait for Nexus to be ready
+        timeout-minutes: 10
+        run: |
+          deployments="myaap-ao-api myaap-ao-worker myaap-ao-ui myaap-ao-temporal"
+          for deploy in $deployments; do
+            echo "Waiting for $deploy..."
+            kubectl rollout status deployment/"$deploy" -n aap27 --timeout=600s
+            echo "$deploy is ready"
+          done
+          echo "All Nexus deployments are ready"
+
+      - name: Show deployment summary
+        run: kubectl get pods -n aap27
+
+      - name: Cleanup
+        if: always()
+        working-directory: aap-dev
+        run: |
+          make clean

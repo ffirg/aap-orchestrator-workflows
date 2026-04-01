@@ -86,7 +86,7 @@ jobs:
           token: ${{ steps.token-nexus.outputs.token }}
 
       - name: Install dependencies
-        run: sudo apt-get install -y make
+        run: sudo apt-get install -y make podman
 
       - name: Install kubectl
         uses: azure/setup-kubectl@v4

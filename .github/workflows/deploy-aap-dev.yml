@@ -46,7 +46,7 @@ jobs:
     steps:
       - name: Generate token for ansible org
         id: token-ansible
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
@@ -55,7 +55,7 @@ jobs:
 
       - name: Generate token for automation-nexus org
         id: token-nexus
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
@@ -63,7 +63,7 @@ jobs:
           repositories: nexus-ui
 
       - name: Checkout aap-dev
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: ansible/aap-dev
           ref: ${{ inputs.aap_dev_ref }}
@@ -71,14 +71,14 @@ jobs:
           token: ${{ steps.token-ansible.outputs.token }}
 
       - name: Checkout Nexus source
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: automation-nexus/nexus
           ref: ${{ inputs.nexus_ref }}
           path: aap-dev/src/2.7/nexus
 
       - name: Checkout Nexus UI source
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: automation-nexus/nexus-ui
           ref: ${{ inputs.nexus_ui_ref }}
@@ -90,6 +90,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y make podman
           sudo bash aap-dev/.github/utils/install-podman.sh podman
+
+      - name: Set inotify limits
+        run: |
+          sudo sysctl fs.inotify.max_user_watches=749973
+          sudo sysctl fs.inotify.max_user_instances=512
+
+      - name: Log in to registry.redhat.io
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: registry.redhat.io
+          username: ${{ secrets.RH_REGISTRY_USER }}
+          password: ${{ secrets.RH_REGISTRY_TOKEN }}
+
+      - name: Log in to quay.io
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_USER }}
+          password: ${{ secrets.QUAY_TOKEN }}
 
       - name: Deploy
         working-directory: aap-dev

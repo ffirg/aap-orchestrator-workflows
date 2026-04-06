@@ -88,7 +88,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y make podman
+          sudo apt-get install -y make podman podman-docker
           sudo bash aap-dev/.github/utils/install-podman.sh podman
 
       - name: Set inotify limits
@@ -109,6 +109,13 @@ jobs:
           registry: quay.io
           username: ${{ secrets.QUAY_USER }}
           password: ${{ secrets.QUAY_TOKEN }}
+
+      - name: Log in to quay.io/aap
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: quay.io/aap
+          username: ${{ secrets.QUAY_AAP_USER }}
+          password: ${{ secrets.QUAY_AAP_TOKEN }}
 
       - name: Deploy
         working-directory: aap-dev

@@ -89,7 +89,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y make
-          bash aap-dev/.github/utils/install-podman.sh podman
+          sudo bash aap-dev/.github/utils/install-podman.sh podman
 
       - name: Deploy
         working-directory: aap-dev

@@ -1,6 +1,9 @@
 ---
 contentOrigin:
-  repos: inherit-from-base-image
+  repofiles:
+    - giturl: https://github.com/automation-nexus/nexus.git
+      gitref: main
+      file: repositories/ubi-9.repo
 packages:
   - name: python3.12
   - name: python3.12-pip

@@ -37,6 +37,11 @@ on:
         required: false
         default: latest
         type: string
+      aap_version:
+        description: "AAP version (used as source directory name, e.g. 2.7)"
+        required: false
+        default: "2.7"
+        type: string
 
 jobs:
   deploy:
@@ -75,76 +80,103 @@ jobs:
         with:
           repository: automation-nexus/nexus
           ref: ${{ inputs.nexus_ref }}
-          path: aap-dev/src/2.7/nexus
+          path: aap-dev/src/nexus
 
       - name: Checkout Nexus UI source
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: automation-nexus/nexus-ui
           ref: ${{ inputs.nexus_ui_ref }}
-          path: aap-dev/src/2.7/nexus-ui
+          path: aap-dev/src/nexus-ui
           token: ${{ steps.token-nexus.outputs.token }}
 
-      - name: Install dependencies
+      - name: Create versioned source symlinks for build script
         run: |
-          sudo apt-get update
-          sudo apt-get install -y make podman podman-docker
-          sudo bash aap-dev/.github/utils/install-podman.sh podman
+          mkdir -p aap-dev/src/${{ inputs.aap_version }}
+          ln -s ../nexus aap-dev/src/${{ inputs.aap_version }}/nexus
+          ln -s ../nexus-ui aap-dev/src/${{ inputs.aap_version }}/nexus-ui
+
+      - name: Disable AppArmor rsyslogd profile
+        # Required by aap-deploy. Only the rsyslogd profile is unloaded —
+        # all other AppArmor confinement on the runner remains active.
+        run: |
+          sudo ln -s /etc/apparmor.d/usr.sbin.rsyslogd /etc/apparmor.d/disable/
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.rsyslogd
 
       - name: Set inotify limits
         run: |
           sudo sysctl fs.inotify.max_user_watches=749973
           sudo sysctl fs.inotify.max_user_instances=512
 
+      - name: Upgrade Podman
+        run: sudo bash aap-dev/.github/utils/install-podman.sh
+
+      - name: Initialize rootless podman
+        continue-on-error: true
+        run: podman info
+
       - name: Log in to registry.redhat.io
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: registry.redhat.io
-          username: ${{ secrets.RH_REGISTRY_USER }}
-          password: ${{ secrets.RH_REGISTRY_TOKEN }}
+        env:
+          REGISTRY_TOKEN: ${{ secrets.RH_REGISTRY_TOKEN }}
+          REGISTRY_USER: ${{ secrets.RH_REGISTRY_USER }}
+        run: echo "$REGISTRY_TOKEN" | podman login registry.redhat.io -u "$REGISTRY_USER" --password-stdin
 
       - name: Log in to quay.io
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: redhat-actions/podman-login@4934294ad0449894bcd1e9f191899d7292469603 # v1
         with:
           registry: quay.io
           username: ${{ secrets.QUAY_USER }}
           password: ${{ secrets.QUAY_TOKEN }}
 
       - name: Log in to quay.io/aap
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: redhat-actions/podman-login@4934294ad0449894bcd1e9f191899d7292469603 # v1
         with:
           registry: quay.io/aap
           username: ${{ secrets.QUAY_AAP_USER }}
           password: ${{ secrets.QUAY_AAP_TOKEN }}
 
-      - name: Deploy
+      - name: Add aap-dev bin to PATH
+        env:
+          AAP_DEV_BIN: ${{ github.workspace }}/aap-dev/bin
+        run: echo "$AAP_DEV_BIN" >> "$GITHUB_PATH"
+
+      - name: Build Nexus
         working-directory: aap-dev
         env:
           AO_VERSION: ${{ inputs.ao_version }}
           AO_UI_VERSION: ${{ inputs.ao_ui_version }}
+          AAP_VERSION: ${{ inputs.aap_version }}
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
         run: |
-          if [ "${{ inputs.deployment_mode }}" = "standalone" ]; then
-            make ao &
+          if [ "$DEPLOYMENT_MODE" = "standalone" ]; then
+            make AO=true SKAFFOLD_CONFIG=$(pwd)/skaffolding/skaffold-ao-standalone.yaml aap-build
           else
-            make AO=true aap &
+            make AO=true aap-build
           fi
 
-      - name: Wait for Nexus to be ready
-        timeout-minutes: 10
+      - name: Deploy Nexus
+        working-directory: aap-dev
+        env:
+          AO_VERSION: ${{ inputs.ao_version }}
+          AO_UI_VERSION: ${{ inputs.ao_ui_version }}
+          AAP_VERSION: ${{ inputs.aap_version }}
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
         run: |
-          deployments="myaap-ao-api myaap-ao-worker myaap-ao-ui myaap-ao-temporal"
-          for deploy in $deployments; do
-            echo "Waiting for $deploy..."
-            kubectl rollout status deployment/"$deploy" -n aap27 --timeout=600s
-            echo "$deploy is ready"
-          done
-          echo "All Nexus deployments are ready"
+          if [ "$DEPLOYMENT_MODE" = "standalone" ]; then
+            make AO=true SKAFFOLD_CONFIG=$(pwd)/skaffolding/skaffold-ao-standalone.yaml aap-deploy
+          else
+            make AO=true aap-deploy
+          fi
 
       - name: Show deployment summary
-        run: kubectl get pods -n aap27
+        env:
+          AAP_VERSION: ${{ inputs.aap_version }}
+          WORKSPACE: ${{ github.workspace }}
+        run: |
+          version_nodot="${AAP_VERSION//./}"
+          KUBECONFIG="${WORKSPACE}/aap-dev/.tmp/${version_nodot}.kubeconfig" kubectl get pods -n "aap${version_nodot}"
 
       - name: Cleanup
         if: always()
         working-directory: aap-dev
-        run: |
-          make clean
+        run: make clean

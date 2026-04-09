@@ -1,0 +1,60 @@
+---
+# Triggered when Build Container Image (push/tag) or Build Container Image
+# (PR Comment) completes successfully.
+# Actor membership check prevents external fork PRs from accessing registry
+# credentials.
+# For PR comment builds: pushes only the pr-[number] tag (overwritten on each run).
+# For pushes to main/tags: pushes all tags from the build artifact.
+name: Upload Container Image
+
+on:
+  workflow_run:
+    workflows: ["Build Container Image", "Build Container Image (PR Comment)"]
+    types: [completed]
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    if: >
+      github.repository == 'automation-nexus/nexus' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.owner.login == github.repository_owner
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Download image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nexus-image
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Quay.io
+        uses: docker/login-action@v3
+        with:
+          registry: quay.io
+          username: ansible+nexus_ci_bot
+          password: ${{ secrets.QUAY_TOKEN }}
+
+      - name: Load and push image
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event.workflow_run.event }}
+        run: |
+          mapfile -t ALL_TAGS < nexus-image-tag.txt
+
+          if [ "$EVENT_NAME" = "issue_comment" ]; then
+            # For PRs: only push the pr-[number] tag, overwriting on each update
+            for tag in "${ALL_TAGS[@]}"; do
+              if [[ "$tag" == *:pr-* ]]; then
+                skopeo copy --all oci-archive:nexus-image.tar docker://"$tag"
+              fi
+            done
+          else
+            # For main branch pushes and tags: push all tags
+            for tag in "${ALL_TAGS[@]}"; do
+              skopeo copy --all oci-archive:nexus-image.tar docker://"$tag"
+            done
+          fi

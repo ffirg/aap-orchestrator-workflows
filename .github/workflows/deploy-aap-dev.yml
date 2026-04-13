@@ -49,124 +49,27 @@ jobs:
     runs-on: aap-dev
 
     steps:
-      - name: Generate token for ansible org
-        id: token-ansible
-        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
-        with:
-          app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          owner: ansible
-          repositories: aap-dev
-
-      - name: Generate token for automation-nexus org
-        id: token-nexus
-        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
-        with:
-          app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          owner: automation-nexus
-          repositories: nexus-ui
-
-      - name: Checkout aap-dev
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: ansible/aap-dev
-          ref: ${{ inputs.aap_dev_ref }}
-          path: aap-dev
-          token: ${{ steps.token-ansible.outputs.token }}
-
-      - name: Checkout Nexus source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: automation-nexus/nexus
-          ref: ${{ inputs.nexus_ref }}
-          path: aap-dev/src/nexus
-
-      - name: Checkout Nexus UI source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: automation-nexus/nexus-ui
-          ref: ${{ inputs.nexus_ui_ref }}
-          path: aap-dev/src/nexus-ui
-          token: ${{ steps.token-nexus.outputs.token }}
-
-      - name: Create versioned source symlinks for build script
-        run: |
-          mkdir -p aap-dev/src/${{ inputs.aap_version }}
-          ln -s ../nexus aap-dev/src/${{ inputs.aap_version }}/nexus
-          ln -s ../nexus-ui aap-dev/src/${{ inputs.aap_version }}/nexus-ui
-
-      - name: Disable AppArmor rsyslogd profile
-        # Required by aap-deploy. Only the rsyslogd profile is unloaded —
-        # all other AppArmor confinement on the runner remains active.
-        run: |
-          sudo ln -s /etc/apparmor.d/usr.sbin.rsyslogd /etc/apparmor.d/disable/
-          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.rsyslogd
-
-      - name: Set inotify limits
-        run: |
-          sudo sysctl fs.inotify.max_user_watches=749973
-          sudo sysctl fs.inotify.max_user_instances=512
-
-      - name: Upgrade Podman
-        run: sudo bash aap-dev/.github/utils/install-podman.sh
-
-      - name: Initialize rootless podman
-        continue-on-error: true
-        run: podman info
-
-      - name: Log in to registry.redhat.io
-        env:
-          REGISTRY_TOKEN: ${{ secrets.RH_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ secrets.RH_REGISTRY_USER }}
-        run: echo "$REGISTRY_TOKEN" | podman login registry.redhat.io -u "$REGISTRY_USER" --password-stdin
-
-      - name: Log in to quay.io
-        uses: redhat-actions/podman-login@4934294ad0449894bcd1e9f191899d7292469603 # v1
-        with:
-          registry: quay.io
-          username: ${{ secrets.QUAY_USER }}
-          password: ${{ secrets.QUAY_TOKEN }}
-
-      - name: Log in to quay.io/aap
-        uses: redhat-actions/podman-login@4934294ad0449894bcd1e9f191899d7292469603 # v1
-        with:
-          registry: quay.io/aap
-          username: ${{ secrets.QUAY_AAP_USER }}
-          password: ${{ secrets.QUAY_AAP_TOKEN }}
-
-      - name: Add aap-dev bin to PATH
-        env:
-          AAP_DEV_BIN: ${{ github.workspace }}/aap-dev/bin
-        run: echo "$AAP_DEV_BIN" >> "$GITHUB_PATH"
-
-      - name: Build Nexus
-        working-directory: aap-dev
-        env:
-          AO_VERSION: ${{ inputs.ao_version }}
-          AO_UI_VERSION: ${{ inputs.ao_ui_version }}
-          AAP_VERSION: ${{ inputs.aap_version }}
-          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
-        run: |
-          if [ "$DEPLOYMENT_MODE" = "standalone" ]; then
-            make AO=true SKAFFOLD_CONFIG=$(pwd)/skaffolding/skaffold-ao-standalone.yaml aap-build
-          else
-            make AO=true aap-build
-          fi
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Deploy Nexus
-        working-directory: aap-dev
-        env:
-          AO_VERSION: ${{ inputs.ao_version }}
-          AO_UI_VERSION: ${{ inputs.ao_ui_version }}
-          AAP_VERSION: ${{ inputs.aap_version }}
-          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
-        run: |
-          if [ "$DEPLOYMENT_MODE" = "standalone" ]; then
-            make AO=true SKAFFOLD_CONFIG=$(pwd)/skaffolding/skaffold-ao-standalone.yaml aap-deploy
-          else
-            make AO=true aap-deploy
-          fi
+        uses: ./.github/actions/deploy-nexus
+        with:
+          deployment-mode: ${{ inputs.deployment_mode }}
+          aap-dev-ref: ${{ inputs.aap_dev_ref }}
+          nexus-ref: ${{ inputs.nexus_ref }}
+          nexus-ui-ref: ${{ inputs.nexus_ui_ref }}
+          ao-version: ${{ inputs.ao_version }}
+          ao-ui-version: ${{ inputs.ao_ui_version }}
+          aap-version: ${{ inputs.aap_version }}
+          app-id: ${{ secrets.APP_ID }}
+          app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          rh-registry-token: ${{ secrets.RH_REGISTRY_TOKEN }}
+          rh-registry-user: ${{ secrets.RH_REGISTRY_USER }}
+          quay-user: ${{ secrets.QUAY_USER }}
+          quay-token: ${{ secrets.QUAY_TOKEN }}
+          quay-aap-user: ${{ secrets.QUAY_AAP_USER }}
+          quay-aap-token: ${{ secrets.QUAY_AAP_TOKEN }}
 
       - name: Show deployment summary
         env:

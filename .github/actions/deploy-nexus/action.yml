@@ -40,13 +40,13 @@ inputs:
     required: false
     default: main
   nexus-ref:
-    description: "Nexus git ref (branch, tag, or SHA). Defaults to the current event SHA."
+    description: "Nexus git ref (branch, tag, or SHA)."
     required: false
-    default: ""
+    default: main
   nexus-ui-ref:
-    description: "Nexus UI git ref. Leave empty to skip checkout (not needed for standalone mode)."
+    description: "Nexus UI git ref (branch, tag, or SHA)."
     required: false
-    default: ""
+    default: main
   ao-version:
     description: "quay.io/ansible/nexus image tag — base image for API and worker"
     required: false
@@ -101,7 +101,6 @@ runs:
         path: aap-dev/src/nexus
 
     - name: Checkout Nexus UI source
-      if: ${{ inputs['nexus-ui-ref'] != '' }}
       uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       with:
         repository: automation-nexus/nexus-ui

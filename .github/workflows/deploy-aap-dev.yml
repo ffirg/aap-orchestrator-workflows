@@ -56,9 +56,9 @@ jobs:
         uses: ./.github/actions/deploy-nexus
         with:
           deployment-mode: ${{ inputs.deployment_mode }}
-          aap-dev-ref: ${{ inputs.aap_dev_ref }}
-          nexus-ref: ${{ inputs.nexus_ref }}
-          nexus-ui-ref: ${{ inputs.nexus_ui_ref }}
+          aap-dev-ref: ${{ inputs.aap_dev_ref || 'main' }}
+          nexus-ref: ${{ inputs.nexus_ref || 'main' }}
+          nexus-ui-ref: ${{ inputs.nexus_ui_ref || 'main' }}
           ao-version: ${{ inputs.ao_version }}
           ao-ui-version: ${{ inputs.ao_ui_version }}
           aap-version: ${{ inputs.aap_version }}

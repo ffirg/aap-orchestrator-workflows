@@ -6,35 +6,27 @@ inputs:
   app-id:
     description: "GitHub App ID for generating tokens"
     required: true
-    type: secret
   app-private-key:
     description: "GitHub App private key for generating tokens"
     required: true
-    type: secret
   rh-registry-token:
     description: "Red Hat registry token"
     required: true
-    type: secret
   rh-registry-user:
     description: "Red Hat registry username"
     required: true
-    type: secret
   quay-user:
     description: "quay.io username"
     required: true
-    type: secret
   quay-token:
     description: "quay.io token"
     required: true
-    type: secret
   quay-aap-user:
     description: "quay.io/aap username"
     required: true
-    type: secret
   quay-aap-token:
     description: "quay.io/aap token"
     required: true
-    type: secret
   aap-dev-ref:
     description: "aap-dev git ref (branch, tag, or SHA)"
     required: false

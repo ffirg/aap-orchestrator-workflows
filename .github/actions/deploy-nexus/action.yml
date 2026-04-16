@@ -75,7 +75,7 @@ runs:
         app-id: ${{ inputs.app-id }}
         private-key: ${{ inputs.app-private-key }}
         owner: automation-nexus
-        repositories: nexus-ui
+        repositories: nexus,nexus-ui
 
     - name: Checkout aap-dev
       uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -91,6 +91,7 @@ runs:
         repository: automation-nexus/nexus
         ref: ${{ inputs.nexus-ref }}
         path: aap-dev/src/nexus
+        token: ${{ steps.token-nexus.outputs.token }}
 
     - name: Checkout Nexus UI source
       uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4

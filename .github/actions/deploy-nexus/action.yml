@@ -152,6 +152,11 @@ runs:
         username: ${{ inputs.quay-aap-user }}
         password: ${{ inputs.quay-aap-token }}
 
+    - name: Increase kernel.keys.maxkeys for aap-dev
+      shell: bash
+      run: |
+        sudo sysctl kernel.keys.maxkeys=2000
+
     - name: Add aap-dev bin to PATH
       shell: bash
       env:

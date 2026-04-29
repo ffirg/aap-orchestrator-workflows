@@ -178,6 +178,38 @@ class TestWorkflows:
         assert isinstance(workflows.resources, list)
 ```
 
+### External Services E2E Tests
+
+Some E2E tests exercise integrations with real third-party services (Keycloak, OpenLDAP, Logstash) running on GKE. These tests use fixtures from `tests/fixtures/external_services/` and require GKE cluster credentials in addition to the standard E2E stack.
+
+**Required environment variables:**
+
+| Variable | ATF secret key | Description |
+|---|---|---|
+| `GKE_CLUSTER_ENDPOINT` | `secrets.external_service_gke_cluster.endpoint` | Kubernetes API server URL |
+| `GKE_CLUSTER_API_KEY` | `secrets.external_service_gke_cluster.api_key` | Bearer token for the cluster |
+| `GKE_CLUSTER_DOMAIN` | `secrets.external_service_gke_cluster.cluster_domain` | DNS zone for service URL construction (e.g. `integration.example.com`) |
+| `AZURE_AD_TENANT_ID` | `secrets.external_azure_ad_tenant.tenant_id` | Azure AD tenant ID |
+| `AZURE_AD_CLIENT_ID` | `secrets.external_azure_ad_tenant.client_id` | Azure AD service principal client ID |
+| `AZURE_AD_CLIENT_SECRET` | `secrets.external_azure_ad_tenant.client_secret` | Azure AD service principal client secret |
+| `AZURE_AD_USER_PASSWORD` | `secrets.external_azure_ad_tenant.default_user_password` | Default password for Azure AD test users |
+
+Retrieve these values from ATF secrets. See the [ATF getting started guide](https://ansible.pages.redhat.com/testing/docs/aap_testing_framework/test_suites/getting_started/) for instructions on accessing ATF secrets.
+
+**Running external-services tests:**
+
+```bash
+APP_BASE_URL=http://localhost:8000 \
+GKE_CLUSTER_ENDPOINT=<endpoint> \
+GKE_CLUSTER_API_KEY=<api_key> \
+GKE_CLUSTER_DOMAIN=<domain> \
+AZURE_AD_TENANT_ID=<tenant_id> \
+AZURE_AD_CLIENT_ID=<client_id> \
+AZURE_AD_CLIENT_SECRET=<client_secret> \
+AZURE_AD_USER_PASSWORD=<user_password> \
+make test-e2e
+```
+
 ### Performance Tests (`tests/performance/`)
 
 **Scope:** Measure and validate performance characteristics.

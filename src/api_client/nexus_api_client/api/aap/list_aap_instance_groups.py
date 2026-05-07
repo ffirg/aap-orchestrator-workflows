@@ -44,7 +44,7 @@ def _get_kwargs(
 
     _kwargs: dict[str, Any] = {
         "method": "get",
-        "url": "/aap/instance-groups",
+        "url": "/aap/instance_groups",
         "params": params,
     }
 

@@ -12,10 +12,8 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from nexus.workflows.workflow_engine.activities.aap_job_template_activity import (
-    AAPJobExecutionError,
-    _resolve_label_ids,
-)
+from nexus.workflows.workflow_engine.activities.aap_common import resolve_label_ids
+from nexus.workflows.workflow_engine.activities.aap_job_template_activity import AAPJobExecutionError
 
 TEST_AAP_URL = "http://test.aap"
 TEST_ORG_NAME = "Engineering"
@@ -36,7 +34,7 @@ def create_http_response(
 
 @pytest.mark.asyncio
 class TestLabelResolution:
-    """Tests for _resolve_label_ids function."""
+    """Tests for resolve_label_ids function."""
 
     async def test_resolve_existing_labels(self) -> None:
         """Should resolve existing label names to IDs within organization."""
@@ -61,7 +59,7 @@ class TestLabelResolution:
 
         client.get.side_effect = [org_response, label1_response, label2_response]
 
-        label_ids = await _resolve_label_ids(
+        label_ids = await resolve_label_ids(
             client,
             ["dev", "production"],
             organization_name=TEST_ORG_NAME,
@@ -69,6 +67,7 @@ class TestLabelResolution:
             auth_headers={},
             basic_auth=None,
             base_url=TEST_AAP_URL,
+            error_class=AAPJobExecutionError,
         )
 
         assert label_ids == [10, 20]
@@ -104,7 +103,7 @@ class TestLabelResolution:
         client.get.side_effect = [org_response, label_lookup_response]
         client.post.return_value = label_create_response
 
-        label_ids = await _resolve_label_ids(
+        label_ids = await resolve_label_ids(
             client,
             ["staging"],
             organization_name=TEST_ORG_NAME,
@@ -112,6 +111,7 @@ class TestLabelResolution:
             auth_headers={},
             basic_auth=None,
             base_url=TEST_AAP_URL,
+            error_class=AAPJobExecutionError,
         )
 
         assert label_ids == [30]
@@ -146,7 +146,7 @@ class TestLabelResolution:
         client.get.side_effect = [org_response, label_lookup_response]
         client.post.return_value = label_create_response
 
-        label_ids = await _resolve_label_ids(
+        label_ids = await resolve_label_ids(
             client,
             ["dev"],
             organization_name=TEST_ORG_NAME,
@@ -154,6 +154,7 @@ class TestLabelResolution:
             auth_headers={},
             basic_auth=None,
             base_url=TEST_AAP_URL,
+            error_class=AAPJobExecutionError,
         )
 
         assert label_ids == [40]
@@ -168,7 +169,7 @@ class TestLabelResolution:
         client.get.return_value = org_response
 
         with pytest.raises(AAPJobExecutionError, match="Organization 'NonExistent' not found"):
-            await _resolve_label_ids(
+            await resolve_label_ids(
                 client,
                 ["dev"],
                 organization_name="NonExistent",
@@ -176,6 +177,7 @@ class TestLabelResolution:
                 auth_headers={},
                 basic_auth=None,
                 base_url=TEST_AAP_URL,
+                error_class=AAPJobExecutionError,
             )
 
     async def test_error_on_label_lookup_failure(self) -> None:
@@ -194,7 +196,7 @@ class TestLabelResolution:
         client.get.side_effect = [org_response, label_error]
 
         with pytest.raises(AAPJobExecutionError, match="Failed to resolve/create label 'dev'"):
-            await _resolve_label_ids(
+            await resolve_label_ids(
                 client,
                 ["dev"],
                 organization_name=TEST_ORG_NAME,
@@ -202,6 +204,7 @@ class TestLabelResolution:
                 auth_headers={},
                 basic_auth=None,
                 base_url=TEST_AAP_URL,
+                error_class=AAPJobExecutionError,
             )
 
     async def test_error_on_label_creation_failure(self) -> None:
@@ -225,7 +228,7 @@ class TestLabelResolution:
         client.post.side_effect = create_error
 
         with pytest.raises(AAPJobExecutionError, match="Failed to resolve/create label 'staging'"):
-            await _resolve_label_ids(
+            await resolve_label_ids(
                 client,
                 ["staging"],
                 organization_name=TEST_ORG_NAME,
@@ -233,6 +236,7 @@ class TestLabelResolution:
                 auth_headers={},
                 basic_auth=None,
                 base_url=TEST_AAP_URL,
+                error_class=AAPJobExecutionError,
             )
 
     async def test_resolve_multiple_labels_mixed_scenarios(self) -> None:
@@ -259,7 +263,7 @@ class TestLabelResolution:
         client.get.side_effect = [org_response, label1_response, label2_response, label3_response]
         client.post.return_value = label2_create_response
 
-        label_ids = await _resolve_label_ids(
+        label_ids = await resolve_label_ids(
             client,
             ["dev", "new-label", "production"],
             organization_name=TEST_ORG_NAME,
@@ -267,6 +271,7 @@ class TestLabelResolution:
             auth_headers={},
             basic_auth=None,
             base_url=TEST_AAP_URL,
+            error_class=AAPJobExecutionError,
         )
 
         assert label_ids == [10, 50, 20]
@@ -289,7 +294,7 @@ class TestLabelResolution:
 
         client.get.side_effect = [org_response, label_response]
 
-        await _resolve_label_ids(
+        await resolve_label_ids(
             client,
             ["dev"],
             organization_name=TEST_ORG_NAME,
@@ -297,6 +302,7 @@ class TestLabelResolution:
             auth_headers=auth_headers,
             basic_auth=basic_auth,
             base_url=TEST_AAP_URL,
+            error_class=AAPJobExecutionError,
         )
 
         # Verify all requests included auth
@@ -319,7 +325,7 @@ class TestLabelResolution:
         client.get.side_effect = [label_not_found_response, label_found_response]
         client.post.return_value = conflict_response
 
-        label_ids = await _resolve_label_ids(
+        label_ids = await resolve_label_ids(
             client,
             ["concurrent-label"],
             organization_name=None,
@@ -327,6 +333,7 @@ class TestLabelResolution:
             auth_headers={},
             basic_auth=None,
             base_url=TEST_AAP_URL,
+            error_class=AAPJobExecutionError,
         )
 
         assert label_ids == [42]

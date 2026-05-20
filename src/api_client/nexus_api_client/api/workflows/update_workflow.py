@@ -105,7 +105,7 @@ def sync_detailed(
      Update workflow.
 
     Supports both metadata-only updates and workflow definition updates:
-    - Metadata only (name, description, is_enabled, labels): Updates without creating new version
+    - Metadata only (name, description, labels): Updates without creating new version
     - With workflow_definition: Validates definition, compares with current version, creates new
     WorkflowVersion
       only if definition differs (change detection optimization)
@@ -148,7 +148,7 @@ def sync(
      Update workflow.
 
     Supports both metadata-only updates and workflow definition updates:
-    - Metadata only (name, description, is_enabled, labels): Updates without creating new version
+    - Metadata only (name, description, labels): Updates without creating new version
     - With workflow_definition: Validates definition, compares with current version, creates new
     WorkflowVersion
       only if definition differs (change detection optimization)
@@ -186,7 +186,7 @@ async def asyncio_detailed(
      Update workflow.
 
     Supports both metadata-only updates and workflow definition updates:
-    - Metadata only (name, description, is_enabled, labels): Updates without creating new version
+    - Metadata only (name, description, labels): Updates without creating new version
     - With workflow_definition: Validates definition, compares with current version, creates new
     WorkflowVersion
       only if definition differs (change detection optimization)
@@ -227,7 +227,7 @@ async def asyncio(
      Update workflow.
 
     Supports both metadata-only updates and workflow definition updates:
-    - Metadata only (name, description, is_enabled, labels): Updates without creating new version
+    - Metadata only (name, description, labels): Updates without creating new version
     - With workflow_definition: Validates definition, compares with current version, creates new
     WorkflowVersion
       only if definition differs (change detection optimization)

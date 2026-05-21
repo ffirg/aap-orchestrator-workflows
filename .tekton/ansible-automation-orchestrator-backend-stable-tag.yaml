@@ -31,6 +31,7 @@ spec:
     - name: build-args
       value:
         - CONTAINER_IMAGE_VERSION={{revision}}
+        - APP_SEGMENT_WRITE_KEY=DSK0nCJ1FDoDLQQ3RpX3faYuaWWkH8b8
     - name: build-platforms
       value:
         - linux/x86_64

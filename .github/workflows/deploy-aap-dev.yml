@@ -5,12 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       deployment_mode:
-        description: "Deployment mode: standalone (nexus + datastores only) or aap (nexus + full AAP stack)"
+        description: "Deployment mode: standalone (nexus + datastores only), ao-operator (nexus via OLM operator), or aap (nexus + full AAP stack)"
         required: true
         default: standalone
         type: choice
         options:
           - standalone
+          - ao-operator
           - aap
       aap_dev_ref:
         description: "aap-dev git ref (branch, tag, or SHA)"
@@ -74,12 +75,25 @@ jobs:
       - name: Show deployment summary
         env:
           AAP_VERSION: ${{ inputs.aap_version }}
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
           WORKSPACE: ${{ github.workspace }}
         run: |
           version_nodot="${AAP_VERSION//./}"
-          KUBECONFIG="${WORKSPACE}/aap-dev/.tmp/${version_nodot}.kubeconfig" kubectl get pods -n "aap${version_nodot}"
+          if [ "$DEPLOYMENT_MODE" = "ao-operator" ]; then
+            kubeconfig_suffix="${version_nodot}-ao-operator"
+          else
+            kubeconfig_suffix="${version_nodot}"
+          fi
+          KUBECONFIG="${WORKSPACE}/aap-dev/.tmp/${kubeconfig_suffix}.kubeconfig" kubectl get pods -n "aap${version_nodot}"
 
       - name: Cleanup
         if: always()
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
         working-directory: aap-dev
-        run: make clean
+        run: |
+          if [ "$DEPLOYMENT_MODE" = "ao-operator" ]; then
+            make clean-ao-operator
+          else
+            make clean
+          fi

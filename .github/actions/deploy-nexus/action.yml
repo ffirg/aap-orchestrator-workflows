@@ -52,7 +52,7 @@ inputs:
     required: false
     default: "2.7"
   deployment-mode:
-    description: "Deployment mode: standalone (nexus + datastores only) or aap (nexus + full AAP stack)"
+    description: "Deployment mode: standalone (nexus + datastores only), ao-operator (nexus via OLM operator), or aap (nexus + full AAP stack)"
     required: false
     default: standalone
 
@@ -171,9 +171,15 @@ runs:
         AO_UI_VERSION: ${{ inputs.ao-ui-version }}
         AAP_VERSION: ${{ inputs.aap-version }}
         DEPLOYMENT_MODE: ${{ inputs.deployment-mode }}
+        QUAY_USERNAME: ${{ inputs.quay-user }}
+        QUAY_PASSWORD: ${{ inputs.quay-token }}
+        RHN_USERNAME: ${{ inputs.rh-registry-user }}
+        RHN_PASSWORD: ${{ inputs.rh-registry-token }}
       run: |
         if [ "$DEPLOYMENT_MODE" = "standalone" ]; then
           make AO=true SKAFFOLD_CONFIG=$(pwd)/skaffolding/skaffold-ao-standalone.yaml aap-build
+        elif [ "$DEPLOYMENT_MODE" = "ao-operator" ]; then
+          make AO_OPERATOR=true SKAFFOLD_CONFIG=$(pwd)/skaffolding/skaffold-ao-operator.yaml aap-build
         else
           make AO=true aap-build
         fi
@@ -186,9 +192,15 @@ runs:
         AO_UI_VERSION: ${{ inputs.ao-ui-version }}
         AAP_VERSION: ${{ inputs.aap-version }}
         DEPLOYMENT_MODE: ${{ inputs.deployment-mode }}
+        QUAY_USERNAME: ${{ inputs.quay-user }}
+        QUAY_PASSWORD: ${{ inputs.quay-token }}
+        RHN_USERNAME: ${{ inputs.rh-registry-user }}
+        RHN_PASSWORD: ${{ inputs.rh-registry-token }}
       run: |
         if [ "$DEPLOYMENT_MODE" = "standalone" ]; then
           make AO=true SKAFFOLD_CONFIG=$(pwd)/skaffolding/skaffold-ao-standalone.yaml aap-deploy
+        elif [ "$DEPLOYMENT_MODE" = "ao-operator" ]; then
+          make AO_OPERATOR=true SKAFFOLD_CONFIG=$(pwd)/skaffolding/skaffold-ao-operator.yaml aap-deploy
         else
           make AO=true aap-deploy
         fi

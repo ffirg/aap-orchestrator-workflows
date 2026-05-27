@@ -2,3 +2,4 @@
 self-hosted-runner:
   labels:
     - aap-dev
+    - aap-dev2

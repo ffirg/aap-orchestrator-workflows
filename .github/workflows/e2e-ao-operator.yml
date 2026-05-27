@@ -76,12 +76,20 @@ jobs:
         working-directory: aap-dev/src/nexus
         run: make install-integration
 
+      - name: Wait for Nexus API to be ready
+        run: |
+          echo "Waiting for operator to create myao-backend deployment..."
+          until kubectl get deployment myao-backend 2>/dev/null; do
+            sleep 10
+          done
+          kubectl rollout status deployment/myao-backend --timeout=300s
+
       - name: Initialize admin password
         working-directory: aap-dev/src/nexus
         run: |
           mkdir -p .secrets
           python3 -c "import secrets; print(secrets.token_urlsafe(16))" > .secrets/admin-password
-          POD=$(kubectl get endpoints myaap-ao-api -o jsonpath='{.subsets[0].addresses[0].targetRef.name}')
+          POD=$(kubectl get endpoints myao-backend -o jsonpath='{.subsets[0].addresses[0].targetRef.name}')
           kubectl exec -i "${POD}" -- sh -c 'cat > /opt/app-root/src/tools/set_admin_password.py' < tools/set_admin_password.py
           cat .secrets/admin-password | kubectl exec -i "${POD}" -- sh -c 'cd /opt/app-root/src && uv run python tools/set_admin_password.py'
 
@@ -89,8 +97,8 @@ jobs:
         working-directory: aap-dev/src/nexus
         run: |
           # --- Mock Segment server (reuses the Nexus API image) ---
-          export AO_IMAGE=$(kubectl get deployment myaap-ao-api \
-            -o jsonpath='{.spec.template.spec.containers[?(@.name=="ao-api")].image}')
+          export AO_IMAGE=$(kubectl get deployment myao-backend \
+            -o jsonpath='{.spec.template.spec.containers[?(@.name=="backend")].image}')
           echo "Nexus image: ${AO_IMAGE}"
 
           kubectl create configmap mock-segment-server \
@@ -112,7 +120,7 @@ jobs:
 
       - name: Port-forward services
         run: |
-          kubectl port-forward svc/myaap-ao-api 8000:8000 &
+          kubectl port-forward svc/myao-backend 8000:8000 &
           kubectl port-forward svc/mock-segment 9999:9999 &
           kubectl port-forward svc/mcp-server 8765:8765 &
 
@@ -135,7 +143,7 @@ jobs:
         run: make test-e2e
         env:
           APP_BASE_URL: http://localhost:8000
-          APP_WORKER_BASE_URL: http://myaap-ao-api:8000
+          APP_WORKER_BASE_URL: http://myao-backend:8000
           APP_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           APP_OPENROUTER_MODEL: moonshotai/kimi-k2.6
           E2E_LLM_CREDENTIAL_CONFIGURED: 1
@@ -152,7 +160,7 @@ jobs:
         if: failure()
         run: |
           echo "=== logs ==="
-          kubectl get pods -o name | grep 'myaap-ao-api\|myaap-ao-worker\|mock-segment\|mcp-server' | xargs -n1 kubectl logs
+          kubectl get pods -o name | grep 'myao-backend\|myao-worker\|mock-segment\|mcp-server' | xargs -n1 kubectl logs
 
       - name: Cleanup
         if: always()

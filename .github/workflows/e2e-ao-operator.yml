@@ -145,8 +145,6 @@ jobs:
           APP_BASE_URL: http://localhost:8000
           APP_WORKER_BASE_URL: http://myao-backend:8000
           APP_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          APP_OPENROUTER_MODEL: moonshotai/kimi-k2.6
-          E2E_LLM_CREDENTIAL_CONFIGURED: 1
           SEGMENT_SERVER_URL: http://localhost:9999
           GKE_CLUSTER_ENDPOINT: ${{ secrets.GKE_CLUSTER_ENDPOINT }}
           GKE_CLUSTER_API_KEY: ${{ secrets.GKE_CLUSTER_API_KEY }}

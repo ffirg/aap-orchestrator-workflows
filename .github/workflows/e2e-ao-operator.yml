@@ -118,6 +118,19 @@ jobs:
           kubectl wait --for=condition=ready pod/mock-segment --timeout=60s
           kubectl wait --for=condition=ready pod/mcp-server --timeout=60s
 
+      - name: Configure Nexus to send telemetry to mock Segment
+        run: |
+          kubectl set env deployment/myao-backend \
+            APP_SEGMENT_WRITE_KEY=test-e2e-write-key \
+            APP_SEGMENT_ENDPOINT="http://mock-segment:9999" \
+            APP_COLLECTION_INTERVAL_SECONDS=10
+          kubectl set env deployment/myao-worker \
+            APP_SEGMENT_WRITE_KEY=test-e2e-write-key \
+            APP_SEGMENT_ENDPOINT="http://mock-segment:9999" \
+            APP_COLLECTION_INTERVAL_SECONDS=10
+          kubectl rollout status deployment/myao-backend --timeout=120s
+          kubectl rollout status deployment/myao-worker --timeout=120s
+
       - name: Port-forward services
         run: |
           kubectl port-forward svc/myao-backend 8000:8000 &

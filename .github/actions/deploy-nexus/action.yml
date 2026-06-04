@@ -55,6 +55,10 @@ inputs:
     description: "Deployment mode: standalone (nexus + datastores only), ao-operator (nexus via OLM operator), or aap (nexus + full AAP stack)"
     required: false
     default: standalone
+  ao-operator-bundle-image:
+    description: "Full operator bundle image reference (e.g. quay.io/ansible/automation-orchestrator-operator-bundle:my-branch). When set, overrides the aap-dev default."
+    required: false
+    default: "quay.io/aap/ansible-automation-platform/automation-orchestrator-operator-bundle:main"
 
 runs:
   using: composite
@@ -171,6 +175,7 @@ runs:
         AO_UI_VERSION: ${{ inputs.ao-ui-version }}
         AAP_VERSION: ${{ inputs.aap-version }}
         DEPLOYMENT_MODE: ${{ inputs.deployment-mode }}
+        AO_OPERATOR_BUNDLE_IMAGE: ${{ inputs.ao-operator-bundle-image }}
         QUAY_USERNAME: ${{ inputs.quay-user }}
         QUAY_PASSWORD: ${{ inputs.quay-token }}
         RHN_USERNAME: ${{ inputs.rh-registry-user }}

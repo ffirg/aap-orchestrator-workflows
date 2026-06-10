@@ -17,8 +17,9 @@ def validator() -> WorkflowValidator:
 def _valid_definition() -> dict[str, Any]:
     return {
         "schema_version": "2.0.0",
-        "triggers": [{"type": "manual_trigger"}],
-        "nodes": [{"id": "n1", "type": "action"}],
+        "name": "test-workflow",
+        "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+        "nodes": [{"id": "n1", "type": "script", "config": {"language": "python", "code": "print(1)"}}],
         "edges": [{"from": "t1", "to": "n1"}],
     }
 
@@ -30,7 +31,13 @@ class TestValidWorkflowDefinition:
         validator.validate_workflow_definition(_valid_definition())
 
     def test_minimal_valid_definition(self, validator: WorkflowValidator) -> None:
-        definition = {"schema_version": "2.0.0", "triggers": [], "nodes": [], "edges": []}
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "minimal",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [],
+            "edges": [],
+        }
         validator.validate_workflow_definition(definition)
 
 
@@ -104,17 +111,208 @@ class TestValidationOrder:
             validator.validate_workflow_definition(definition)
 
 
-class TestExtraFieldsAccepted:
-    """Extra fields in the definition do not cause errors."""
+class TestExtraTopLevelFields:
+    """Extra top-level fields are rejected by additionalProperties: false."""
 
-    def test_extra_fields_pass(self, validator: WorkflowValidator) -> None:
+    def test_extra_top_level_fields_rejected(self, validator: WorkflowValidator) -> None:
         definition = {
             "schema_version": "2.0.0",
-            "triggers": [],
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [],
+            "edges": [],
+            "metadata": {"author": "test"},
+        }
+        with pytest.raises(SafeValueError, match="schema validation failed"):
+            validator.validate_workflow_definition(definition)
+
+    def test_description_field_accepted(self, validator: WorkflowValidator) -> None:
+        definition = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
             "nodes": [],
             "edges": [],
             "description": "some workflow",
-            "metadata": {"author": "test"},
+        }
+        validator.validate_workflow_definition(definition)
+
+    def test_null_description_accepted(self, validator: WorkflowValidator) -> None:
+        """Null description is valid — minLength only applies to strings in Draft 2020-12."""
+        definition = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [],
+            "edges": [],
+            "description": None,
+        }
+        validator.validate_workflow_definition(definition)
+
+
+class TestSchemaValidation:
+    """JSON schema validation catches structural violations."""
+
+    def test_fabricated_node_type_rejected(self, validator: WorkflowValidator) -> None:
+        definition = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [{"id": "n1", "type": "totally_fake_type", "config": {}}],
+            "edges": [{"from": "t1", "to": "n1"}],
+        }
+        with pytest.raises(SafeValueError, match="schema validation failed"):
+            validator.validate_workflow_definition(definition)
+
+    def test_node_missing_config_rejected(self, validator: WorkflowValidator) -> None:
+        definition = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [{"id": "n1", "type": "script"}],
+            "edges": [{"from": "t1", "to": "n1"}],
+        }
+        with pytest.raises(SafeValueError, match="schema validation failed"):
+            validator.validate_workflow_definition(definition)
+
+    def test_invalid_node_id_pattern_rejected(self, validator: WorkflowValidator) -> None:
+        definition = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [
+                {"id": "123-bad!", "type": "script", "config": {"language": "python", "code": "x"}},
+            ],
+            "edges": [{"from": "t1", "to": "n1"}],
+        }
+        with pytest.raises(SafeValueError, match="schema validation failed"):
+            validator.validate_workflow_definition(definition)
+
+    def test_extra_edge_properties_rejected(self, validator: WorkflowValidator) -> None:
+        definition = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [{"id": "n1", "type": "script", "config": {"language": "python", "code": "x"}}],
+            "edges": [{"from": "t1", "to": "n1", "color": "red", "weight": 5}],
+        }
+        with pytest.raises(SafeValueError, match="schema validation failed"):
+            validator.validate_workflow_definition(definition)
+
+    def test_empty_triggers_rejected(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [],
+            "nodes": [],
+            "edges": [],
+        }
+        with pytest.raises(SafeValueError, match="schema validation failed"):
+            validator.validate_workflow_definition(definition)
+
+
+class TestEdgeReferences:
+    """Edges must reference existing triggers or nodes."""
+
+    def test_edge_from_references_nonexistent_node_rejected(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "bad-from",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [{"id": "n1", "type": "script", "config": {"language": "python", "code": "1"}}],
+            "edges": [{"from": "ghost", "to": "n1"}],
+        }
+        with pytest.raises(SafeValueError, match="non-existent node 'ghost'"):
+            validator.validate_workflow_definition(definition)
+
+    def test_edge_to_references_nonexistent_node_rejected(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "bad-to",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [{"id": "n1", "type": "script", "config": {"language": "python", "code": "1"}}],
+            "edges": [{"from": "t1", "to": "missing"}],
+        }
+        with pytest.raises(SafeValueError, match="non-existent node 'missing'"):
+            validator.validate_workflow_definition(definition)
+
+
+class TestCycleDetection:
+    """Cycle detection rejects cyclic workflow graphs."""
+
+    def test_simple_cycle_rejected(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "cycle-test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [
+                {"id": "a", "type": "script", "config": {"language": "python", "code": "1"}},
+                {"id": "b", "type": "script", "config": {"language": "python", "code": "2"}},
+                {"id": "c", "type": "script", "config": {"language": "python", "code": "3"}},
+            ],
+            "edges": [
+                {"from": "t1", "to": "a"},
+                {"from": "a", "to": "b"},
+                {"from": "b", "to": "c"},
+                {"from": "c", "to": "a"},
+            ],
+        }
+        with pytest.raises(SafeValueError, match="cycle"):
+            validator.validate_workflow_definition(definition)
+
+    def test_self_loop_rejected(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "self-loop",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [
+                {"id": "a", "type": "script", "config": {"language": "python", "code": "1"}},
+            ],
+            "edges": [
+                {"from": "t1", "to": "a"},
+                {"from": "a", "to": "a"},
+            ],
+        }
+        with pytest.raises(SafeValueError, match="cycle"):
+            validator.validate_workflow_definition(definition)
+
+    def test_valid_dag_passes(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "dag",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [
+                {"id": "a", "type": "script", "config": {"language": "python", "code": "1"}},
+                {"id": "b", "type": "script", "config": {"language": "python", "code": "2"}},
+                {"id": "c", "type": "script", "config": {"language": "python", "code": "3"}},
+            ],
+            "edges": [
+                {"from": "t1", "to": "a"},
+                {"from": "a", "to": "b"},
+                {"from": "b", "to": "c"},
+            ],
+        }
+        validator.validate_workflow_definition(definition)
+
+    def test_loop_feedback_edge_allowed(self, validator: WorkflowValidator) -> None:
+        """Edges with to_port='iterate' are intentional loop-back edges and must not trigger cycle detection."""
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "loop-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "nodes": [
+                {
+                    "id": "loop_node",
+                    "type": "loop",
+                    "config": {"type": "for_each", "items": "${t1.result.items}"},
+                },
+                {"id": "body", "type": "script", "config": {"language": "python", "code": "1"}},
+            ],
+            "edges": [
+                {"from": "t1", "to": "loop_node"},
+                {"from": "loop_node", "to": "body", "from_port": "iterate"},
+                {"from": "body", "to": "loop_node", "to_port": "iterate"},
+            ],
         }
         validator.validate_workflow_definition(definition)
 

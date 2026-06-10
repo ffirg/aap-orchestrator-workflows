@@ -44,7 +44,7 @@ def _workflow_definition(credential_id: str, model: str) -> WorkflowDefinition:
                 {
                     "id": "trigger_manual",
                     "type": "manual_trigger",
-                    "config": {"inputs": {}},
+                    "config": {},
                 }
             ],
             "nodes": [

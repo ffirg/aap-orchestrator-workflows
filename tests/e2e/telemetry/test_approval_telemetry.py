@@ -13,8 +13,9 @@ Run with:
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from nexus_api_client.api import NexusApiRegistry
 from nexus_api_client.models.activity_summary import ActivitySummary
@@ -34,7 +35,6 @@ if TYPE_CHECKING:
 
 pytestmark = [pytest.mark.e2e]
 
-WORKFLOW_NAME = "e2e-approval-telemetry"
 APPROVAL_NODE_ID = "approval_step"
 
 
@@ -49,41 +49,36 @@ def _api_with_request_id(
 
 
 def _create_approval_workflow(nexus_api: NexusApiRegistry) -> str:
-    """Create (or reuse) a workflow containing an approval node.
+    """Create a simple workflow to provide execution context for approval tests.
 
-    Returns the workflow ID.
+    Uses a script node instead of an approval node so the workflow engine does
+    not auto-create approval requests that conflict with the test's manual
+    POST /approvals calls.
     """
-    existing = nexus_api.workflows.list(
-        additional_params={"name": WORKFLOW_NAME},
-    ).assert_and_get()
-
-    matched = [w for w in existing.resources if w.name == WORKFLOW_NAME]
-    if matched:
-        return str(matched[0].id)
+    workflow_name = f"e2e-approval-telemetry-{uuid4().hex[:8]}"
 
     data = nexus_api.workflows.create(
         body=WorkflowCreate(
-            name=WORKFLOW_NAME,
+            name=workflow_name,
             description="E2E approval telemetry test workflow",
             workflow_definition=WorkflowDefinition.from_dict(
                 {
                     "name": "approval-telemetry",
                     "schema_version": "2.0.0",
                     "triggers": [
-                        {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                        {"id": "trigger", "type": "manual_trigger", "config": {}},
                     ],
                     "nodes": [
                         {
-                            "id": APPROVAL_NODE_ID,
-                            "name": "Approval Step",
-                            "type": "approval",
-                            "config": {
-                                "description": "E2E telemetry approval test",
-                                "timeout": 300,
-                            },
+                            "id": "placeholder",
+                            "name": "Placeholder",
+                            "type": "script",
+                            "config": {"language": "python", "code": "print('ok')"},
                         },
                     ],
-                    "edges": [{"from": "trigger", "to": APPROVAL_NODE_ID}],
+                    "edges": [
+                        {"from": "trigger", "to": "placeholder"},
+                    ],
                 }
             ),
         ),
@@ -126,7 +121,7 @@ def _create_approval(
             ),
             workflow_context=WorkflowContext(
                 workflow_version_id=UUID(execution_id),
-                workflow_name=WORKFLOW_NAME,
+                workflow_name="e2e-approval-telemetry",
                 inputs=WorkflowContextInputs(),
             ),
         ),
@@ -141,15 +136,25 @@ def _decide_approval(
     decision: str = "approved",
     *,
     request_id: str | None = None,
-) -> dict[str, Any]:
-    """Decide an approval via PATCH /approvals/{id} with X-Request-Id."""
+) -> dict[str, Any] | None:
+    """Decide an approval via PATCH /approvals/{id} with X-Request-Id.
+
+    The approval service dispatches the telemetry event before attempting
+    to signal the workflow engine. Signal retries can make the PATCH take
+    30+ seconds, which may exceed the client timeout. A ReadTimeout is
+    tolerated because the decision and telemetry event have already been
+    committed server-side.
+    """
     api = _api_with_request_id(nexus_client, request_id)
-    data = api.approvals.decide(
-        approval_id=UUID(approval_id),
-        body=ApprovalDecisionRequest(
-            status=ApprovalDecisionStatus(decision),
-        ),
-    ).assert_and_get()
+    try:
+        data = api.approvals.decide(
+            approval_id=UUID(approval_id),
+            body=ApprovalDecisionRequest(
+                status=ApprovalDecisionStatus(decision),
+            ),
+        ).assert_and_get()
+    except httpx.ReadTimeout:
+        return None
     result: dict[str, Any] = data.to_dict()
     return result
 

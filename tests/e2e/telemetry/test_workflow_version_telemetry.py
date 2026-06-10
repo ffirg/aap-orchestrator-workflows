@@ -30,7 +30,7 @@ WORKFLOW_DEFINITION_V1: WorkflowDefinition = WorkflowDefinition.from_dict(
         "name": "telemetryv1",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+            {"id": "trigger", "type": "manual_trigger", "config": {}},
         ],
         "nodes": [
             {
@@ -49,7 +49,7 @@ WORKFLOW_DEFINITION_V2: WorkflowDefinition = WorkflowDefinition.from_dict(
         "name": "telemetryv2",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+            {"id": "trigger", "type": "manual_trigger", "config": {}},
         ],
         "nodes": [
             {

@@ -89,6 +89,7 @@
     "allOf": [
       {
         "if": {
+          "required": ["tool_selection_strategy"],
           "properties": {
             "tool_selection_strategy": {
               "const": "SELECTED"

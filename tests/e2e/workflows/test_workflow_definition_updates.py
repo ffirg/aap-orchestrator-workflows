@@ -20,7 +20,7 @@ def _minimal_workflow_definition(workflow_name: str) -> WorkflowDefinition:
         {
             "name": workflow_name,
             "schema_version": "2.0.0",
-            "triggers": [{"id": "trigger_manual", "type": "manual_trigger"}],
+            "triggers": [{"id": "trigger_manual", "type": "manual_trigger", "config": {}}],
             "nodes": [],
             "edges": [],
         }
@@ -93,15 +93,15 @@ class TestWorkflowDefinitionUpdates:
                 {
                     "name": workflow_name,
                     "schema_version": "2.0.0",
-                    "triggers": [{"id": "trigger_manual", "type": "manual_trigger"}],
+                    "triggers": [{"id": "trigger_manual", "type": "manual_trigger", "config": {}}],
                     "nodes": [
                         {
                             "id": "aap_job_node",
                             "name": "AAP Job Template",
                             "type": "aap_job_template",
                             "config": {
-                                "job_template_id": "template-123",
-                                "inventory_id": "inventory-456",
+                                "job_template_id": 123,
+                                "inventory_id": 456,
                                 "extra_vars": {"env": "dev"},
                             },
                         }
@@ -119,7 +119,7 @@ class TestWorkflowDefinitionUpdates:
         # Update the AAP job node's configuration
         for node in current_definition["nodes"]:
             if node["id"] == "aap_job_node":
-                node["config"]["job_template_id"] = "template-789"  # Updated template ID
+                node["config"]["job_template_id"] = 789  # Updated template ID
                 node["config"]["extra_vars"] = {"env": "prod", "debug": "true"}  # Updated vars
                 node["name"] = "Updated AAP Job Template"  # Updated name
                 break
@@ -143,8 +143,8 @@ class TestWorkflowDefinitionUpdates:
         updated_node = updated_def["nodes"][0]
         assert updated_node["id"] == "aap_job_node"
         assert updated_node["name"] == "Updated AAP Job Template"
-        assert updated_node["config"]["job_template_id"] == "template-789"
-        assert updated_node["config"]["inventory_id"] == "inventory-456"  # Unchanged
+        assert updated_node["config"]["job_template_id"] == 789
+        assert updated_node["config"]["inventory_id"] == 456  # Unchanged
         assert updated_node["config"]["extra_vars"]["env"] == "prod"
         assert updated_node["config"]["extra_vars"]["debug"] == "true"
 
@@ -171,7 +171,7 @@ class TestWorkflowDefinitionUpdates:
                 {
                     "name": workflow_name,
                     "schema_version": "2.0.0",
-                    "triggers": [{"id": "trigger_manual", "type": "manual_trigger"}],
+                    "triggers": [{"id": "trigger_manual", "type": "manual_trigger", "config": {}}],
                     "nodes": [
                         {
                             "id": "script_node_a",
@@ -271,7 +271,7 @@ class TestWorkflowDefinitionUpdates:
                 {
                     "name": workflow_name,
                     "schema_version": "2.0.0",
-                    "triggers": [{"id": "trigger_manual", "type": "manual_trigger"}],
+                    "triggers": [{"id": "trigger_manual", "type": "manual_trigger", "config": {}}],
                     "nodes": [
                         {
                             "id": "node_a",

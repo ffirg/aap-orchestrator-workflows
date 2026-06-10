@@ -12,6 +12,8 @@ from typing import Any
 import pytest
 from nexus_api_client.api import NexusApiRegistry
 from nexus_api_client.models.execution_status import ExecutionStatus
+from nexus_api_client.models.workflow_create import WorkflowCreate
+from nexus_api_client.models.workflow_definition import WorkflowDefinition
 
 from tests.e2e.helpers import create_and_run_workflow
 
@@ -33,7 +35,7 @@ def test_script_node_bash(nexus_api: NexusApiRegistry):
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -66,7 +68,7 @@ def test_script_node_python(nexus_api: NexusApiRegistry):
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -103,7 +105,7 @@ def test_http_request_node(nexus_api: NexusApiRegistry, worker_base_url: str):
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -140,7 +142,7 @@ def test_condition_true_branch(nexus_api: NexusApiRegistry):
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -188,7 +190,7 @@ def test_condition_false_branch(nexus_api: NexusApiRegistry):
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -241,7 +243,7 @@ def test_loop_for_each(nexus_api: NexusApiRegistry):
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -249,8 +251,8 @@ def test_loop_for_each(nexus_api: NexusApiRegistry):
                     "name": "Loop Over Items",
                     "type": "loop",
                     "config": {
-                        "loop_type": "for_each",
-                        "items": ["alpha", "bravo", "charlie"],
+                        "type": "for_each",
+                        "items": '["alpha", "bravo", "charlie"]',
                     },
                 },
                 {
@@ -289,7 +291,7 @@ def test_parallel_paths_with_converge(nexus_api: NexusApiRegistry):
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -350,7 +352,7 @@ def test_multi_node_workflow(nexus_api: NexusApiRegistry):
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -428,7 +430,7 @@ def test_script_then_agentic(nexus_api: NexusApiRegistry, mcp_provider_id: str, 
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -478,7 +480,7 @@ def test_agentic_then_script(nexus_api: NexusApiRegistry, mcp_provider_id: str, 
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -530,7 +532,7 @@ def test_loop_with_agentic_body(
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -538,8 +540,8 @@ def test_loop_with_agentic_body(
                     "name": "Loop Over Names",
                     "type": "loop",
                     "config": {
-                        "loop_type": "for_each",
-                        "items": ["jimmy", "sarah"],
+                        "type": "for_each",
+                        "items": '["jimmy", "sarah"]',
                     },
                 },
                 {
@@ -583,7 +585,7 @@ def test_http_request_then_agentic(
             "name": "nodes",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -663,7 +665,7 @@ def _switch_workflow_definition(cases: list[dict[str, str]], default_port: str =
     return {
         "name": "test",
         "schema_version": "2.0.0",
-        "triggers": [{"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}}],
+        "triggers": [{"id": "trigger", "type": "manual_trigger", "config": {}}],
         "nodes": nodes,
         "edges": edges,
     }
@@ -877,15 +879,13 @@ def test_switch_in_operator(nexus_api: NexusApiRegistry):
 
 @pytest.mark.e2e
 def test_switch_empty_cases_fails(nexus_api: NexusApiRegistry):
-    """Switch with empty cases array fails the workflow."""
-    result = create_and_run_workflow(
-        nexus_api,
-        "e2e-switch-empty-cases",
+    """Switch with empty cases array is rejected at schema validation."""
+    wf_def = WorkflowDefinition.from_dict(
         {
             "name": "test",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {
@@ -907,13 +907,15 @@ def test_switch_empty_cases_fails(nexus_api: NexusApiRegistry):
             ],
         },
     )
-
-    assert result.status == ExecutionStatus.FAILED, f"Expected failure but got: {result.status}"
-    assert result.error_details is not None, "Expected error details on failure"
-    assert "cases" in result.error_details.lower(), f"Expected 'cases' in error: {result.error_details}"
-    activities = {a.activity_id: a for a in (result.activities or [])}
-    if "action_default" in activities:
-        assert activities["action_default"].status != "completed", "Default should not run with empty cases"
+    response = nexus_api.workflows.create(
+        body=WorkflowCreate(
+            name="e2e-switch-empty-cases",
+            description="E2E test: empty switch cases",
+            workflow_definition=wf_def,
+        )
+    )
+    assert not response.is_success, "Empty cases should be rejected by schema validation"
+    assert response.status_code == 422
 
 
 @pytest.mark.e2e
@@ -926,7 +928,7 @@ def test_switch_after_script_node(nexus_api: NexusApiRegistry):
             "name": "test",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 {

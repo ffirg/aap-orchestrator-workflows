@@ -23,7 +23,7 @@ def _minimal_workflow_definition(workflow_name: str) -> WorkflowDefinition:
         {
             "name": workflow_name,
             "schema_version": "2.0.0",
-            "triggers": [{"id": "trigger_manual", "type": "manual_trigger"}],
+            "triggers": [{"id": "trigger_manual", "type": "manual_trigger", "config": {}}],
             "nodes": [],
             "edges": [],
         }
@@ -40,7 +40,7 @@ def _workflow_definition_with_nodes(
         {
             "name": workflow_name,
             "schema_version": "2.0.0",
-            "triggers": [{"id": "trigger_manual", "type": "manual_trigger"}],
+            "triggers": [{"id": "trigger_manual", "type": "manual_trigger", "config": {}}],
             "nodes": list(nodes),
             "edges": edges or [],
         }
@@ -296,10 +296,11 @@ class TestWorkflowAPI:
 
         # Test 4: Sorting by name (ascending and descending)
         for sort_param, reverse in [("name", False), ("-name", True)]:
-            sort_result = nexus_api.workflows.list(sort=sort_param, limit=100).assert_and_get()
+            sort_result = nexus_api.workflows.list(
+                sort=sort_param, limit=100, additional_params={"name[contains]": unique_suffix}
+            ).assert_and_get()
 
-            # Extract our test workflows
-            test_workflows = [wf for wf in sort_result.resources if unique_suffix in wf.name]
+            test_workflows = list(sort_result.resources)
             assert len(test_workflows) == 4, "Should find all 4 test workflows in sorted list"
 
             # Verify correct sort order

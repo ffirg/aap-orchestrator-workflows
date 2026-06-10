@@ -37,7 +37,7 @@ WORKFLOW_DEFINITION: WorkflowDefinition = WorkflowDefinition.from_dict(
         "name": "workflow-exec",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+            {"id": "trigger", "type": "manual_trigger", "config": {}},
         ],
         "nodes": [
             {

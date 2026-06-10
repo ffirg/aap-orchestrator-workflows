@@ -48,12 +48,14 @@ def create_minimal_workflow_definition(
 
     if activity_type == "script":
         node["config"] = {"language": "python", "code": "print('hello')"}
+    elif "config" not in node:
+        node["config"] = {}
 
     return {
         "schema_version": "2.0.0",
         "name": name,
         "description": description,
-        "triggers": [{"id": trigger_id, "type": "manual_trigger"}],
+        "triggers": [{"id": trigger_id, "type": "manual_trigger", "config": {}}],
         "nodes": [node],
         "edges": [{"from": trigger_id, "to": activity_id}],
     }
@@ -85,7 +87,7 @@ def create_workflow_definition_with_activities(
         "schema_version": "2.0.0",
         "name": name,
         "description": description,
-        "triggers": [{"id": trigger_id, "type": "manual_trigger"}],
+        "triggers": [{"id": trigger_id, "type": "manual_trigger", "config": {}}],
         "nodes": activities,
         "edges": edges,
     }

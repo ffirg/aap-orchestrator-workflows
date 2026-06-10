@@ -97,6 +97,7 @@ class TestWorkflowServiceBase:
                 {
                     "id": "trigger_manual",
                     "type": "manual_trigger",
+                    "config": {},
                 }
             ],
             "nodes": [

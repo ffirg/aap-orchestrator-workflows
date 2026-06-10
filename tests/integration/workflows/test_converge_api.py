@@ -33,7 +33,7 @@ def _converge_workflow_payload(
             "name": name,
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger", "type": "manual_trigger", "config": {}},
             ],
             "nodes": [
                 *branches,
@@ -98,7 +98,6 @@ class TestConvergeCRUD:
         converge_config = {
             "strategy": "any",
             "n_required": 2,
-            "on_timeout": "continue",
         }
         payload = _converge_workflow_payload(
             "test-converge-config-preservation",

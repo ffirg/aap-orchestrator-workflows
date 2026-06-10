@@ -23,7 +23,7 @@
       "maxLength": 255
     },
     "description": {
-      "type": "string",
+      "type": ["string", "null"],
       "description": "Human-readable description of the workflow's purpose",
       "minLength": 1,
       "maxLength": 1000
@@ -158,6 +158,23 @@
                 },
                 "config": {
                   "$ref": "triggers/webhook.schema.json#/configSchema"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/node_base"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "eda_trigger"
+                },
+                "config": {
+                  "$ref": "triggers/eda.schema.json#/configSchema"
                 }
               }
             }
@@ -337,6 +354,23 @@
               }
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/node_base"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "wait"
+                },
+                "config": {
+                  "$ref": "control-nodes/wait.schema.json#/configSchema"
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -360,25 +394,8 @@
         },
         "from_port": {
           "type": "string",
-          "description": "Output port on the source. Required for multi-output nodes (condition, loop) to specify which execution path this edge represents. Condition nodes use 'true'/'false', loop nodes use 'iterate'/'complete'. Port-to-node-type consistency is enforced at the application level.",
-          "oneOf": [
-            {
-              "const": "true",
-              "description": "Condition output port: edge is taken when the condition evaluates to true"
-            },
-            {
-              "const": "false",
-              "description": "Condition output port: edge is taken when the condition evaluates to false"
-            },
-            {
-              "const": "iterate",
-              "description": "Loop output port: edge leads to the loop body, executed once per iteration of the loop"
-            },
-            {
-              "const": "complete",
-              "description": "Loop output port: edge leads to post-loop work, executed once after all iterations finish"
-            }
-          ]
+          "description": "Output port on the source. Required for multi-output nodes (condition, loop, switch) to specify which execution path this edge represents. Condition nodes use 'true'/'false', loop nodes use 'iterate'/'complete', switch nodes use dynamic case port names. Port-to-node-type consistency is enforced at the application level.",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
         },
         "to_port": {
           "type": "string",

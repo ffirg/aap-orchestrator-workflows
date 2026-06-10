@@ -155,7 +155,7 @@ class TestSystemAnalyticsCredentialCounts:
                     {
                         "id": "trigger_manual",
                         "type": "manual_trigger",
-                        "config": {"inputs": {}},
+                        "config": {},
                     }
                 ],
                 "nodes": [

@@ -29,6 +29,8 @@ from nexus.audit.outbox.worker import get_outbox_worker
 from nexus.core.models import User
 from tests.helpers.invocations import wait_for_invocation_execution
 
+pytestmark = pytest.mark.skip(reason="audit_events table removed (AAP-78347); tests removed in AAP-78352")
+
 
 def _verify_event_counts_by_action(events_by_action: dict[str, list[AuditEventRecord]]) -> None:
     """Verify all expected event types exist with correct counts."""

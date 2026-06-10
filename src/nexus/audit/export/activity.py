@@ -14,7 +14,7 @@ from nexus.audit.export.models import AuditExportInput, AuditExportResult, Expor
 from nexus.audit.models.audit_event import EventCategory
 from nexus.audit.models.audit_event_record import AuditEventRecord
 from nexus.core.config.base import get_settings
-from nexus.core.database.audit_session import AuditSessionLocal
+from nexus.core.database.session import AsyncSessionLocal as AuditSessionLocal
 
 _CSV_COLUMNS: list[str] = [
     "id",

@@ -34,9 +34,8 @@ if config.config_file_name is not None:
 # Set target metadata from models
 target_metadata = SQLModel.metadata
 
-# Tables managed by a separate Alembic environment (audit_migrations/).
-# Exclude them from autogenerate so ``alembic check`` does not report them
-# as pending changes.
+# Tables whose models still exist but are not managed by the main Alembic
+# environment.  The ``audit_events`` model will be removed with AAP-78346.
 _EXCLUDED_TABLES: frozenset[str] = frozenset({"audit_events"})
 
 

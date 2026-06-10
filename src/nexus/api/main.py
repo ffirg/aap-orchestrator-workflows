@@ -35,7 +35,6 @@ from nexus.authz.exceptions import (  # noqa: F401
 )
 from nexus.authz.opa_client import OPAClient
 from nexus.core.config.base import get_settings, validate_encryption_key_at_startup
-from nexus.core.database.audit_session import audit_engine
 from nexus.core.database.session import AsyncSessionLocal, engine, get_db
 from nexus.core.error_handlers import (
     generic_exception_handler,
@@ -230,9 +229,6 @@ async def _lifespan_shutdown(resources: dict[str, Any]) -> None:
 
     # Flush audit components last to ensure all events are captured
     await stop_audit_components()
-
-    await audit_engine.dispose()
-    logger.info("Audit database engine disposed")
 
     await engine.dispose()
     logger.info("Database engine disposed")

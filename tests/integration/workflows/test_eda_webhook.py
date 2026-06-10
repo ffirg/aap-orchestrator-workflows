@@ -17,7 +17,6 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from nexus.core.database.audit_session import get_audit_db
 from nexus.core.database.session import get_db
 from nexus.core.models import User
 from nexus.workflows.models.execution import Execution
@@ -150,7 +149,6 @@ async def temporal_client(
         yield test_db_session
 
     session_app.dependency_overrides[get_db] = override_get_db
-    session_app.dependency_overrides[get_audit_db] = override_get_db
     session_app.dependency_overrides[get_webhook_temporal_service] = lambda: mock_temporal
 
     async with AsyncClient(

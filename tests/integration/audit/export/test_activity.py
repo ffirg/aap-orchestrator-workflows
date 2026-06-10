@@ -26,6 +26,8 @@ from nexus.audit.models.audit_event import EventCategory
 from nexus.audit.models.audit_event_record import AuditEventRecord
 from tests.helpers.audit import AuditEventsFactory
 
+pytestmark = pytest.mark.skip(reason="audit_events table removed (AAP-78347); export removed in separate ticket")
+
 # ============================================================================
 # Query building
 # ============================================================================

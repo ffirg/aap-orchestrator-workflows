@@ -165,7 +165,6 @@ class TestAAPJobTemplateExecution:
             result = await execute_aap_job_template_activity(activity_config, None)
 
             assert result["output"]["job_id"] == 123
-            assert result["output"]["status"] == "completed"
             assert result["output"]["job_status"] == "successful"
             assert result["output"]["artifacts"]["changed"] == 5
             assert result["output"]["created"] == "2026-04-23T20:10:58Z"
@@ -293,9 +292,7 @@ class TestAAPJobTemplateHeartbeat:
 
             activity_config = build_activity_config(job_template_id=42)
 
-            result = await execute_aap_job_template_activity(activity_config, None)
-
-            assert result["output"]["status"] == "completed"
+            await execute_aap_job_template_activity(activity_config, None)
 
             # Verify heartbeats were sent (at least 2 times during polling)
             assert mock_heartbeat.call_count >= 2
@@ -600,9 +597,8 @@ class TestAAPJobTemplateAuthentication:
             # V2: flat config with already-resolved values
             activity_config = build_activity_config(job_template_id=42, verbosity=2)
 
-            result = await execute_aap_job_template_activity(activity_config, None)
+            await execute_aap_job_template_activity(activity_config, None)
 
-            assert result["output"]["status"] == "completed"
             # Verify resolved values were used
             post_body = mock_post.call_args.kwargs["json"]
             assert post_body["verbosity"] == 2

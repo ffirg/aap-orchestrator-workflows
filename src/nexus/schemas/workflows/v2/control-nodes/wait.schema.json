@@ -5,7 +5,9 @@
   "description": "Pause workflow execution for a specified duration",
   "configSchema": {
     "type": "object",
-    "required": ["duration"],
+    "required": [
+      "duration"
+    ],
     "properties": {
       "duration": {
         "type": "integer",
@@ -31,7 +33,9 @@
       {
         "title": "Completed Result",
         "type": "object",
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -43,7 +47,22 @@
       },
       {
         "title": "Failed Result",
-        "$ref": "../common-definitions.schema.json#/$defs/baseFailedResult"
+        "type": "object",
+        "required": [
+          "status",
+          "error"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "failed"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "All executor fields are present but nullable. A null value means the failure occurred before that field was available."
       }
     ],
     "discriminator": {

@@ -19,6 +19,7 @@ from nexus.core.config.base import get_settings
 from nexus.workflows.workflow_engine import constants
 from nexus.workflows.workflow_engine.models import AAPJobTemplateExecutorConfig
 from nexus.workflows.workflow_engine.models.aap_types import AAPResourceType
+from nexus.workflows.workflow_engine.models.workflow_definition import AAPJobTemplateOutput
 
 from .aap_common import (
     AAP_JOB_TERMINAL_STATUSES,
@@ -411,9 +412,6 @@ async def execute_aap_job_template_activity(
         }
 
     """
-    # Import here to avoid circular dependency
-    from .output_mapping import apply_output_mapping  # noqa: PLC0415
-
     logger.info("Starting AAP job template activity")
 
     try:
@@ -464,31 +462,36 @@ async def execute_aap_job_template_activity(
             )
 
             final_status = job_data["status"]
+            output = AAPJobTemplateOutput(
+                job_id=job_id,
+                job_status=final_status,
+                artifacts=job_data.get("artifacts", {}),
+                created=job_data.get("created", ""),
+                started=job_data.get("started", ""),
+                finished=job_data.get("finished", ""),
+            )
             if isinstance(final_status, str) and final_status.lower() in {
                 AAPJobTerminalStatus.FAILED.lower(),
                 AAPJobTerminalStatus.ERROR.lower(),
             }:
                 msg = f"AAP job {job_id} failed with status: {final_status}"
-                raise ApplicationError(msg, type="AAPJobExecutionError", non_retryable=True)  # noqa: TRY301
+                raise ApplicationError(  # noqa: TRY301
+                    msg, {"output": output.dump(output_config)}, type="AAPJobExecutionError", non_retryable=True
+                )
 
-            full_result = {
-                "status": "completed",
-                "job_id": job_id,
-                "job_status": final_status,
-                "artifacts": job_data.get("artifacts", {}),
-                "created": job_data.get("created", ""),
-                "started": job_data.get("started", ""),
-                "finished": job_data.get("finished", ""),
-            }
-            mapped_output = apply_output_mapping(full_result, output_config)
-            return {"output": mapped_output}
+            return {"output": output.dump(output_config)}
 
     except (ApplicationError, CancelledError):
         raise
     except AAPActivityExecutionError as e:
-        # AAP-specific errors have safe diagnostic messages (template names, HTTP codes — no credentials)
-        raise ApplicationError(str(e), type="AAPJobExecutionError", non_retryable=True) from e
+        output = AAPJobTemplateOutput(job_id=e.job_id, job_status=e.status)
+        raise ApplicationError(
+            str(e), {"output": output.dump(output_config)}, type="AAPJobExecutionError", non_retryable=True
+        ) from e
     except Exception as e:
         logger.exception("Unexpected error in AAP activity", job_id=job_id)
+        output = AAPJobTemplateOutput(job_id=job_id)
         msg = f"Unexpected error executing AAP job template (job_id={job_id})"
-        raise ApplicationError(msg, type=type(e).__name__, non_retryable=True) from None
+        raise ApplicationError(
+            msg, {"output": output.dump(output_config)}, type=type(e).__name__, non_retryable=True
+        ) from None

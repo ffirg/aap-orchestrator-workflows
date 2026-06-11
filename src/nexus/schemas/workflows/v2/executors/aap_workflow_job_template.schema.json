@@ -155,21 +155,60 @@
       },
       {
         "title": "Failed Result",
-        "allOf": [
-          {
-            "$ref": "../common-definitions.schema.json#/$defs/baseFailedResult"
+        "type": "object",
+        "required": [
+          "status",
+          "error",
+          "workflow_job_id",
+          "workflow_job_status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "failed"
           },
-          {
-            "type": "object",
-            "properties": {
-              "workflow_job_id": {
-                "type": "integer",
-                "description": "AAP workflow job ID (if workflow was launched before failure)"
-              }
-            },
-            "additionalProperties": false
+          "error": {
+            "type": "string"
+          },
+          "workflow_job_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workflow_job_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artifacts": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        ]
+        },
+        "additionalProperties": false,
+        "description": "All executor fields are present but nullable. A null value means the failure occurred before that field was available."
       }
     ],
     "discriminator": {

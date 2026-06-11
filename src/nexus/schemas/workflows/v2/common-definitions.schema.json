@@ -4,37 +4,6 @@
   "title": "Common Schema Definitions",
   "description": "Shared schema definitions for workflow v2",
   "$defs": {
-    "baseErrorObject": {
-      "type": "object",
-      "description": "Standard error object structure",
-      "required": ["type", "message"],
-      "properties": {
-        "type": {
-          "type": "string",
-          "description": "Error type (e.g., 'TimeoutError', 'ExecutionError', 'HTTPError', 'ConnectionError', 'JobLaunchError', 'AgentError')"
-        },
-        "message": {
-          "type": "string",
-          "description": "Error message"
-        }
-      },
-      "additionalProperties": false
-    },
-    "baseFailedResult": {
-      "type": "object",
-      "description": "Base failed result structure (can be extended with additional properties)",
-      "required": ["status", "error"],
-      "properties": {
-        "status": {
-          "type": "string",
-          "const": "failed",
-          "description": "Execution failed"
-        },
-        "error": {
-          "$ref": "#/$defs/baseErrorObject"
-        }
-      }
-    },
     "credential_id": {
       "type": "string",
       "description": "Nexus credential UUID for authentication. When provided, the credential is resolved at execution time and injected into the node config.",

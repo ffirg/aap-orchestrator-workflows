@@ -6,10 +6,8 @@ import structlog
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from nexus.workflows.workflow_engine.models.workflow_definition import ActivityName
+from nexus.workflows.workflow_engine.models.workflow_definition import ActivityName, SwitchOutput
 from nexus.workflows.workflow_engine.unified_eval import safe_eval_with_namespace
-
-from .output_mapping import apply_output_mapping
 
 logger = structlog.stdlib.get_logger(__name__)
 
@@ -130,30 +128,21 @@ async def switch(
 
         if evaluated:
             case_port = case["port"]
-            full_result = {
-                "status": "completed",
-                "matched_port": case_port,
-            }
-            mapped_output = apply_output_mapping(full_result, output_config)
+            output = SwitchOutput(matched_port=case_port)
 
             logger.info("switch_activity_completed", matched_port=case_port)
 
             return {
-                "output": mapped_output,
+                "output": output.dump(output_config),
                 "control": {"next_port": case_port},
             }
 
     # No case matched — route to default
-    full_result = {
-        "status": "completed",
-        "matched_port": default_port,
-    }
-    # Apply output mapping (suppresses fields before Temporal stores it)
-    mapped_output = apply_output_mapping(full_result, output_config)
+    output = SwitchOutput(matched_port=default_port)
 
     logger.info("switch_activity_completed", matched_port=default_port)
 
     return {
-        "output": mapped_output,
+        "output": output.dump(output_config),
         "control": {"next_port": default_port},
     }

@@ -24,14 +24,39 @@
   },
   "resultSchema": {
     "description": "Trigger result contains the validated webhook payload wrapped as {\"payload\": <request_body>}",
-    "type": "object",
-    "properties": {
-      "payload": {
+    "oneOf": [
+      {
+        "title": "Completed Result",
         "type": "object",
-        "description": "The webhook request body",
+        "description": "Pass-through of validated webhook payload",
+        "properties": {
+          "payload": {
+            "type": "object",
+            "description": "The webhook request body",
+            "additionalProperties": true
+          }
+        },
         "additionalProperties": true
+      },
+      {
+        "title": "Failed Result",
+        "type": "object",
+        "description": "Trigger failure output for reporting purposes",
+        "required": ["status", "error"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "failed"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       }
-    },
-    "additionalProperties": true
+    ],
+    "discriminator": {
+      "propertyName": "status"
+    }
   }
 }

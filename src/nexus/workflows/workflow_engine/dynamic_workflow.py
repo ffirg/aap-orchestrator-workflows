@@ -33,6 +33,7 @@ from nexus.workflows.utils.namespace_resolver import NamespaceResolver
 from nexus.workflows.workflow_engine.converge_mixin import WorkflowConvergeMixin
 from nexus.workflows.workflow_engine.graph import ActivityNode, WorkflowGraph
 from nexus.workflows.workflow_engine.models.workflow_definition import (
+    NODE_OUTPUT_MODELS,
     ConvergeStrategy,
     DoWhileLoopState,
     ForEachLoopState,
@@ -247,7 +248,7 @@ class NexusWorkflow(WorkflowConvergeMixin):
                     output = await task
                     # _execute_node already extracted output via _process_node_result,
                     # so output is the output data directly (not wrapped in {"output": ...})
-                    self.resolver.set_namespace(completed_node_id, output)
+                    self.resolver.set_namespace(completed_node_id, {**output, "status": "completed"})
 
                     workflow.logger.info(f"Node {completed_node_id} completed, pending: {list(pending_tasks.keys())}")
 
@@ -288,12 +289,33 @@ class NexusWorkflow(WorkflowConvergeMixin):
     ) -> None:
         """Record a node failure; skip downstream unless continue_on_failure is set."""
         # Unwrap Temporal's ActivityError to surface the inner ApplicationError message
+        app_error = None
         if isinstance(error, ActivityError) and isinstance(error.cause, ApplicationError):
-            error_message = error.cause.message or str(error.cause)
+            app_error = error.cause
+            error_message = app_error.message or str(app_error)
         else:
             error_message = str(error)
+
         self.failed_nodes[node_id] = error_message
-        self.resolver.set_namespace(node_id, {"status": "failed", "error": error_message})
+
+        # Extract output from ApplicationError.details if executor attached it
+        namespace_entry: dict[str, Any] = {}
+        if app_error is not None:
+            for detail in app_error.details:
+                if isinstance(detail, dict) and "output" in detail:
+                    namespace_entry = detail["output"]
+                    break
+
+        # If no output from executor (e.g. config resolution failed), build empty output from model
+        if not namespace_entry:
+            node = graph.get_node(node_id)
+            workflow.logger.debug(f"No output in ApplicationError.details for node {node_id}, using empty model")
+            namespace_entry = self._build_empty_node_output(node)
+
+        namespace_entry["status"] = "failed"
+        namespace_entry["error"] = error_message
+
+        self.resolver.set_namespace(node_id, namespace_entry)
         workflow.logger.error(f"Node {node_id} failed: {error_message}")
         if not continue_on_failure:
             self._has_unhandled_failure = True
@@ -302,6 +324,14 @@ class NexusWorkflow(WorkflowConvergeMixin):
             self._cof_failed_nodes.add(node_id)
 
         self._check_converge_successors(node_id, graph, pending_tasks)
+
+    @staticmethod
+    def _build_empty_node_output(node: ActivityNode) -> dict[str, Any]:
+        """Build an empty output dict for a node type using its output model."""
+        output_model_class = NODE_OUTPUT_MODELS.get(node.type)
+        if output_model_class:
+            return output_model_class().dump(node.outputs)
+        return {}
 
     async def _handle_continued_failure(
         self,
@@ -888,12 +918,8 @@ class NexusWorkflow(WorkflowConvergeMixin):
         """
         total_seconds = resolved_config.get("duration", 0)
         if isinstance(total_seconds, bool) or not isinstance(total_seconds, int) or total_seconds <= 0:
-            return {
-                "output": {
-                    "status": "failed",
-                    "error": {"type": "ConfigError", "message": "Wait duration must be a positive integer (seconds)"},
-                }
-            }
+            msg = "Wait duration must be a positive integer (seconds)"
+            raise ApplicationError(msg, type="ConfigError", non_retryable=True)
 
         # Step 1: Start wait activity (validates config + global max, calls raise_complete_async)
         wait_handle = workflow.start_activity(

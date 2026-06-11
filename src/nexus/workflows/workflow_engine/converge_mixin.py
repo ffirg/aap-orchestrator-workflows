@@ -17,6 +17,7 @@ with workflow.unsafe.imports_passed_through():
 from nexus.workflows.utils.namespace_resolver import NamespaceResolver
 from nexus.workflows.workflow_engine.graph import ActivityNode, WorkflowGraph
 from nexus.workflows.workflow_engine.models.workflow_definition import (
+    NODE_OUTPUT_MODELS,
     ConvergeStrategy,
     NodeType,
 )
@@ -166,7 +167,12 @@ class WorkflowConvergeMixin:
         self.failed_nodes[node_id] = error_msg
         self._has_unhandled_failure = True
         self.skipped_nodes.discard(node_id)
-        self.resolver.set_namespace(node_id, {"status": "failed", "error": error_msg})
+        node = graph.get_node(node_id)
+        output_model_class = NODE_OUTPUT_MODELS.get(node.type)
+        fail_output = output_model_class().dump(node.outputs) if output_model_class else {}
+        fail_output["status"] = "failed"
+        fail_output["error"] = error_msg
+        self.resolver.set_namespace(node_id, fail_output)
         if pending_tasks is not None:
             try:
                 self._skip_incomplete_predecessors(node_id, graph, "converge failed", pending_tasks)

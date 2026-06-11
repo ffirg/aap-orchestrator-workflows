@@ -234,6 +234,7 @@ async def test_workflow_node(
         target_node_id=request.target_node_id,
         pre_resolved_nodes=request.pre_resolved_nodes,
         trigger_inputs=request.trigger_inputs,
+        execute_target=request.execute_target,
     )
 
 

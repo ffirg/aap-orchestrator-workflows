@@ -282,6 +282,8 @@ class ExecutionService(BaseService):
         node_ids: set[str],
         all_nodes: list[dict[str, Any]],
         workflow_def: dict[str, Any],
+        *,
+        execute_target: bool = True,
     ) -> None:
         """Validate pre_resolved_nodes against the workflow definition."""
         from nexus.core.exceptions import SafeValueError  # noqa: PLC0415
@@ -299,7 +301,7 @@ class ExecutionService(BaseService):
             msg = f"pre_resolved_nodes contains invalid entries: {'; '.join(parts)}"
             raise SafeValueError(msg)
 
-        if target_node_id in pre_resolved_nodes:
+        if execute_target and target_node_id in pre_resolved_nodes:
             msg = (
                 f"target_node_id '{target_node_id}' must not appear in "
                 "pre_resolved_nodes — it would be skipped instead of executed"
@@ -326,6 +328,8 @@ class ExecutionService(BaseService):
         target_node_id: str,
         pre_resolved_nodes: dict[str, "PreResolvedNodeOutput"],
         trigger_inputs: dict[str, Any],
+        *,
+        execute_target: bool = True,
     ) -> ExecutionRead:
         """Create and start a test execution for a single node.
 
@@ -336,6 +340,7 @@ class ExecutionService(BaseService):
             target_node_id: The node to execute for real
             pre_resolved_nodes: Mock outputs for predecessor nodes
             trigger_inputs: Input data for the trigger node
+            execute_target: When False, run predecessors but skip the target node
 
         Returns:
             Created execution with mode=TEST and status=PENDING
@@ -405,10 +410,18 @@ class ExecutionService(BaseService):
             node_ids,
             all_nodes,
             workflow_def,
+            execute_target=execute_target,
         )
 
         # Convert PreResolvedNodeOutput objects to dicts for Temporal and metadata
         pre_resolved_dicts = {node_id: output.model_dump() for node_id, output in pre_resolved_nodes.items()}
+
+        # When execute_target is False, add the target to pre_resolved so it's
+        # skipped by Temporal while predecessors still run. The target will still
+        # be scheduled and "complete" (returning pre-resolved output immediately),
+        # which triggers stop_after_nodes and prevents successor execution.
+        if not execute_target and target_node_id not in pre_resolved_dicts:
+            pre_resolved_dicts[target_node_id] = {"output": {}, "control": None}
 
         # Step 3: Start Temporal workflow with test parameters (if temporal_service is available)
         from nexus.audit.emitter import request_id_context_var  # noqa: PLC0415
@@ -460,6 +473,7 @@ class ExecutionService(BaseService):
             execution_metadata={
                 "target_node_id": target_node_id,
                 "pre_resolved_nodes": pre_resolved_dicts,
+                "execute_target": execute_target,
             },
             created_by=self.user.id,
             updated_by=self.user.id,

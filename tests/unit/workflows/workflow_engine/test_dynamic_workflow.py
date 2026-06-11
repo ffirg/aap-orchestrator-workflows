@@ -1232,3 +1232,52 @@ class TestConvergeIntermediateFailure:
         wf._handle_node_failure("node_a", error, graph, pending)
 
         assert wf.failed_nodes["converge_node"] == "already failed"
+
+
+class TestDetachInFlightPredecessors:
+    """Test that _detach_in_flight_predecessors correctly marks in-flight predecessors as detached."""
+
+    def test_in_flight_predecessors_are_detached(self) -> None:
+        """Predecessors in pending_tasks with no resolver namespace are added to _detached_nodes."""
+        wf = _make_workflow()
+        graph = _build_fanin_graph()
+        # Both predecessors are in pending_tasks and have no namespace
+        pending_tasks: dict[str, asyncio.Task[Any]] = {
+            "node_a": MagicMock(spec=asyncio.Task),
+            "node_b": MagicMock(spec=asyncio.Task),
+        }
+
+        wf._detach_in_flight_predecessors("converge_node", graph, pending_tasks)
+
+        assert "node_a" in wf._detached_nodes
+        assert "node_b" in wf._detached_nodes
+
+    def test_completed_predecessors_are_not_detached(self) -> None:
+        """Predecessors that have a resolver namespace (completed) are NOT added to _detached_nodes."""
+        wf = _make_workflow()
+        graph = _build_fanin_graph()
+        # node_a completed (has namespace), node_b in-flight (no namespace)
+        wf.resolver.set_namespace("node_a", {"status": "completed"})
+        pending_tasks: dict[str, asyncio.Task[Any]] = {
+            "node_a": MagicMock(spec=asyncio.Task),
+            "node_b": MagicMock(spec=asyncio.Task),
+        }
+
+        wf._detach_in_flight_predecessors("converge_node", graph, pending_tasks)
+
+        assert "node_a" not in wf._detached_nodes
+        assert "node_b" in wf._detached_nodes
+
+    def test_predecessors_not_in_pending_tasks_are_not_detached(self) -> None:
+        """Predecessors not present in pending_tasks are NOT added to _detached_nodes."""
+        wf = _make_workflow()
+        graph = _build_fanin_graph()
+        # Only node_a is in pending_tasks; node_b is not
+        pending_tasks: dict[str, asyncio.Task[Any]] = {
+            "node_a": MagicMock(spec=asyncio.Task),
+        }
+
+        wf._detach_in_flight_predecessors("converge_node", graph, pending_tasks)
+
+        assert "node_a" in wf._detached_nodes
+        assert "node_b" not in wf._detached_nodes

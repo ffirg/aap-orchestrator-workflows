@@ -15,6 +15,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
+    from nexus.core.constants import FieldLimits
     from nexus.core.exceptions import SafeValueError
     from nexus.workflows.workflow_engine.activities.credential_resolution_activity import resolve_workflow_credentials
     from nexus.workflows.workflow_engine.activities.wait_activity import complete_wait
@@ -53,7 +54,7 @@ ALLOWED_TRIGGER_TYPES: set[str] = {
 
 # Marker value for pre-resolved node inputs in test executions
 PRE_RESOLVED_MARKER = "__pre_resolved"
-_APPROVAL_COMMENTS_MAX_LENGTH = 2000  # matches ApprovalDecisionRequest.notes max_length
+_APPROVAL_COMMENTS_MAX_LENGTH = FieldLimits.DESCRIPTION_MAX_LENGTH
 
 
 def _parse_items(items: Any) -> Any:  # noqa: ANN401
@@ -362,6 +363,14 @@ class NexusWorkflow(WorkflowConvergeMixin):
             pending_tasks[nid].cancel()
             del pending_tasks[nid]
             workflow.logger.info(f"Cancelled pending task for skipped node {nid}")
+
+    def _detach_in_flight_predecessors(
+        self, node_id: str, graph: WorkflowGraph, pending_tasks: dict[str, asyncio.Task[Any]]
+    ) -> None:
+        """Mark in-flight predecessors as detached when a converge node fails."""
+        for pred_id in graph.get_predecessors(node_id):
+            if pred_id in pending_tasks and not self.resolver.has_namespace(pred_id):
+                self._detached_nodes.add(pred_id)
 
     def _remove_detached_tasks(self, pending_tasks: dict[str, asyncio.Task[Any]]) -> None:
         """Remove detached in-flight tasks from the main loop without cancelling them.

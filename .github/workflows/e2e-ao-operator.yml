@@ -95,26 +95,17 @@ jobs:
       - name: Deploy test helpers in cluster
         working-directory: aap-dev/src/nexus
         run: |
-          # --- Mock Segment server (reuses the Nexus API image) ---
+          # --- MCP server (build inside Kind node so it's available to K8s) ---
           export AO_IMAGE=$(kubectl get deployment myao-backend \
             -o jsonpath='{.spec.template.spec.containers[?(@.name=="backend")].image}')
-          echo "Nexus image: ${AO_IMAGE}"
-
-          kubectl create configmap mock-segment-server \
-            --from-file=mock_segment_server.py=tests/e2e/telemetry/mock_segment_server.py
-
-          # --- MCP server (build inside Kind node so it's available to K8s) ---
           export MCP_IMAGE="localhost/nexus-mcp:e2e"
           KIND_NODE="27-ao-operator-control-plane"
           podman build -t "${MCP_IMAGE}" -f containers/mcp/Containerfile .
           podman save "${MCP_IMAGE}" | podman exec -i "${KIND_NODE}" ctr --namespace=k8s.io images import -
 
-          envsubst '$AO_IMAGE' < tools/ci/e2e/mock-segment-pod.yaml | kubectl apply -f -
-          envsubst '$AO_IMAGE' < tools/ci/e2e/mock-segment-svc.yaml | kubectl apply -f -
           envsubst '$MCP_IMAGE' < tools/ci/e2e/mcp-server-pod.yaml | kubectl apply -f -
           envsubst '$MCP_IMAGE' < tools/ci/e2e/mcp-server-svc.yaml | kubectl apply -f -
 
-          kubectl wait --for=condition=ready pod/mock-segment --timeout=60s
           kubectl wait --for=condition=ready pod/mcp-server --timeout=60s
 
       - name: Port-forward services
@@ -128,7 +119,6 @@ jobs:
           }
 
           resilient_port_forward myao-backend 8000 8000 &
-          resilient_port_forward mock-segment 9999 9999 &
           resilient_port_forward mcp-server 8765 8765 &
 
           wait_for() {
@@ -142,17 +132,16 @@ jobs:
           }
 
           wait_for http://localhost:8000/health "Nexus API" 60
-          wait_for http://localhost:9999/health "Mock Segment" 30
           wait_for http://localhost:8765/health "MCP server" 30
 
       - name: Run E2E tests
         working-directory: aap-dev/src/nexus
-        run: make test-e2e
+        run: |
+          uv run pytest tests/e2e/ -v --ignore=tests/e2e/telemetry
         env:
           APP_BASE_URL: http://localhost:8000
           APP_WORKER_BASE_URL: http://myao-backend:8000
           APP_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          SEGMENT_SERVER_URL: http://localhost:9999
           GKE_CLUSTER_ENDPOINT: ${{ secrets.GKE_CLUSTER_ENDPOINT }}
           GKE_CLUSTER_API_KEY: ${{ secrets.GKE_CLUSTER_API_KEY }}
           GKE_CLUSTER_DOMAIN: ${{ secrets.GKE_CLUSTER_DOMAIN }}

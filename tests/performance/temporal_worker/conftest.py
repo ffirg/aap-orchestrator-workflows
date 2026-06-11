@@ -103,7 +103,7 @@ SLOW_WORKFLOW_DEFINITION: WorkflowDefinition = WorkflowDefinition(
                 "id": "script_task",
                 "name": "Script Task",
                 "type": "script",
-                "config": {"language": "python", "code": "import time; time.sleep(0.5); print('done')"},
+                "parameters": {"language": "python", "code": "import time; time.sleep(0.5); print('done')"},
             }
         )
     ],
@@ -114,20 +114,20 @@ MULTI_ACTIVITY_WORKFLOW_DEFINITIONS: list[dict[str, Any]] = [
         "name": "bash-activities-workflow",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger_manual", "type": "manual_trigger", "config": {"inputs": {}}},
+            {"id": "trigger_manual", "type": "manual_trigger", "parameters": {"inputs": {}}},
         ],
         "nodes": [
             {
                 "id": "bash_echo",
                 "name": "Bash Echo",
                 "type": "script",
-                "config": {"language": "bash", "code": "echo 'activity ok'"},
+                "parameters": {"language": "bash", "code": "echo 'activity ok'"},
             },
             {
                 "id": "bash_math",
                 "name": "Bash Math",
                 "type": "script",
-                "config": {"language": "bash", "code": "echo $((21 * 2))"},
+                "parameters": {"language": "bash", "code": "echo $((21 * 2))"},
             },
         ],
         "edges": [
@@ -139,20 +139,20 @@ MULTI_ACTIVITY_WORKFLOW_DEFINITIONS: list[dict[str, Any]] = [
         "name": "python-activities-workflow",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger_manual", "type": "manual_trigger", "config": {"inputs": {}}},
+            {"id": "trigger_manual", "type": "manual_trigger", "parameters": {"inputs": {}}},
         ],
         "nodes": [
             {
                 "id": "python_hello",
                 "name": "Python Hello",
                 "type": "script",
-                "config": {"language": "python", "code": "print('hello from python')"},
+                "parameters": {"language": "python", "code": "print('hello from python')"},
             },
             {
                 "id": "python_compute",
                 "name": "Python Compute",
                 "type": "script",
-                "config": {"language": "python", "code": "result = sum(range(100)); print(result)"},
+                "parameters": {"language": "python", "code": "result = sum(range(100)); print(result)"},
             },
         ],
         "edges": [
@@ -164,20 +164,20 @@ MULTI_ACTIVITY_WORKFLOW_DEFINITIONS: list[dict[str, Any]] = [
         "name": "mixed-activities-workflow",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger_manual", "type": "manual_trigger", "config": {"inputs": {}}},
+            {"id": "trigger_manual", "type": "manual_trigger", "parameters": {"inputs": {}}},
         ],
         "nodes": [
             {
                 "id": "bash_env",
                 "name": "Bash Env Check",
                 "type": "script",
-                "config": {"language": "bash", "code": 'echo "PATH=$PATH"'},
+                "parameters": {"language": "bash", "code": 'echo "PATH=$PATH"'},
             },
             {
                 "id": "python_json",
                 "name": "Python JSON",
                 "type": "script",
-                "config": {"language": "python", "code": "import json; print(json.dumps({'status': 'ok'}))"},
+                "parameters": {"language": "python", "code": "import json; print(json.dumps({'status': 'ok'}))"},
             },
         ],
         "edges": [

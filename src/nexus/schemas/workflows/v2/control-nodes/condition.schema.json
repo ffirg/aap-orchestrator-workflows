@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/control-nodes/condition",
   "title": "Condition Node",
   "description": "Binary conditional branching (if/then/else)",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": [
       "condition"

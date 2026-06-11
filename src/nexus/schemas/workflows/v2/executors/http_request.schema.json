@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/executors/http_request",
   "title": "HTTP Request Node",
   "description": "Make HTTP API calls",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": [
       "method",

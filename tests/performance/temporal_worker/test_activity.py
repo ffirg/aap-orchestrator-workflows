@@ -91,20 +91,20 @@ def _build_mixed_activity_definitions(base_url: str) -> list[dict[str, Any]]:
             "name": "script-activities-workflow",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger_manual", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger_manual", "type": "manual_trigger", "parameters": {"inputs": {}}},
             ],
             "nodes": [
                 {
                     "id": "bash_task",
                     "name": "Bash Script",
                     "type": "script",
-                    "config": {"language": "bash", "code": "echo 'script activity'"},
+                    "parameters": {"language": "bash", "code": "echo 'script activity'"},
                 },
                 {
                     "id": "python_task",
                     "name": "Python Script",
                     "type": "script",
-                    "config": {"language": "python", "code": "print('python activity')"},
+                    "parameters": {"language": "python", "code": "print('python activity')"},
                 },
             ],
             "edges": [
@@ -116,20 +116,20 @@ def _build_mixed_activity_definitions(base_url: str) -> list[dict[str, Any]]:
             "name": "approval-activities-workflow",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger_manual", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger_manual", "type": "manual_trigger", "parameters": {"inputs": {}}},
             ],
             "nodes": [
                 {
                     "id": "approval_task",
                     "name": "Approval Request",
                     "type": "approval",
-                    "config": {"description": "Perf test approval", "timeout": 60},
+                    "parameters": {"description": "Perf test approval", "timeout": 60},
                 },
                 {
                     "id": "post_approval_script",
                     "name": "Post Approval",
                     "type": "script",
-                    "config": {"language": "bash", "code": "echo 'approved'"},
+                    "parameters": {"language": "bash", "code": "echo 'approved'"},
                 },
             ],
             "edges": [
@@ -141,14 +141,14 @@ def _build_mixed_activity_definitions(base_url: str) -> list[dict[str, Any]]:
             "name": "tool-activities-workflow",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger_manual", "type": "manual_trigger", "config": {"inputs": {}}},
+                {"id": "trigger_manual", "type": "manual_trigger", "parameters": {"inputs": {}}},
             ],
             "nodes": [
                 {
                     "id": "http_tool_task",
                     "name": "HTTP Tool Call",
                     "type": "http_request",
-                    "config": {
+                    "parameters": {
                         "method": "GET",
                         "url": f"{base_url}/health",
                         "timeout": 10,
@@ -158,7 +158,7 @@ def _build_mixed_activity_definitions(base_url: str) -> list[dict[str, Any]]:
                     "id": "script_after_tool",
                     "name": "Process Tool Result",
                     "type": "script",
-                    "config": {"language": "python", "code": "print('tool result processed')"},
+                    "parameters": {"language": "python", "code": "print('tool result processed')"},
                 },
             ],
             "edges": [

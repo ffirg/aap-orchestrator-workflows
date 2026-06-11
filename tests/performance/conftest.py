@@ -147,7 +147,7 @@ SIMPLE_WORKFLOW_DEFINITION: WorkflowDefinition = WorkflowDefinition(
             {
                 "id": "trigger_manual",
                 "type": "manual_trigger",
-                "config": {"inputs": {}},
+                "parameters": {"inputs": {}},
             }
         )
     ],
@@ -157,7 +157,7 @@ SIMPLE_WORKFLOW_DEFINITION: WorkflowDefinition = WorkflowDefinition(
                 "id": "script_task",
                 "name": "Script Task",
                 "type": "script",
-                "config": {"language": "python", "code": "print('hello')"},
+                "parameters": {"language": "python", "code": "print('hello')"},
             }
         )
     ],

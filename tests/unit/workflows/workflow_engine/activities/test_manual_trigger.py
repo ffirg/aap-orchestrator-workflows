@@ -83,9 +83,9 @@ class TestManualTriggerNestedInput:
 
     @pytest.mark.asyncio
     async def test_nested_dict_in_input(self) -> None:
-        inputs: dict[str, Any] = {"config": {"key": "value", "nested": {"deep": True}}}
+        inputs: dict[str, Any] = {"foo": {"key": "value", "nested": {"deep": True}}}
         result = await manual_trigger(inputs, None)
-        assert result["output"]["config"] == {"key": "value", "nested": {"deep": True}}
+        assert result["output"]["foo"] == {"key": "value", "nested": {"deep": True}}
 
     @pytest.mark.asyncio
     async def test_list_in_input(self) -> None:

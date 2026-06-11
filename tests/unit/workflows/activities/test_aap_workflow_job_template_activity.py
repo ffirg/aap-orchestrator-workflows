@@ -250,7 +250,7 @@ class TestAAPWorkflowJobTemplateExecution:
                         {"name": "server1", "ip": "10.0.0.1", "port": 8080},
                         {"name": "server2", "ip": "10.0.0.2", "port": 8081},
                     ],
-                    "config": {"timeout": 30, "retries": 3},
+                    "parameters": {"timeout": 30, "retries": 3},
                 },
             )
 
@@ -262,8 +262,8 @@ class TestAAPWorkflowJobTemplateExecution:
             assert call_body["extra_vars"]["hosts"][0]["port"] == 8080
             assert call_body["extra_vars"]["hosts"][1]["ip"] == "10.0.0.2"
             assert call_body["extra_vars"]["hosts"][1]["port"] == 8081
-            assert call_body["extra_vars"]["config"]["timeout"] == 30
-            assert call_body["extra_vars"]["config"]["retries"] == 3
+            assert call_body["extra_vars"]["parameters"]["timeout"] == 30
+            assert call_body["extra_vars"]["parameters"]["retries"] == 3
 
 
 class TestAAPWorkflowJobTemplateHeartbeat:
@@ -584,7 +584,7 @@ class TestAAPWorkflowJobTemplateAuthentication:
             assert isinstance(mock_post.call_args.kwargs["auth"], httpx.BasicAuth)
 
     @pytest.mark.asyncio
-    async def test_aap_activity_with_pre_resolved_config(
+    async def test_aap_activity_with_pre_resolved_parameters(
         self,
         override_settings: Callable[..., AbstractContextManager[object]],
     ) -> None:

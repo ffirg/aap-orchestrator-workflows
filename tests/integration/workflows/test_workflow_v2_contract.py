@@ -39,13 +39,13 @@ def _minimal_workflow(**overrides: object) -> dict[str, Any]:
         "name": "test-workflow",
         "description": "A test workflow",
         "triggers": [
-            {"id": "trigger_1", "type": "manual_trigger", "config": {}},
+            {"id": "trigger_1", "type": "manual_trigger", "parameters": {}},
         ],
         "nodes": [
             {
                 "id": "script_1",
                 "type": "script",
-                "config": {"language": "python", "code": "print('hello')"},
+                "parameters": {"language": "python", "code": "print('hello')"},
             },
         ],
         "edges": [
@@ -62,28 +62,28 @@ def _multi_node_workflow() -> dict[str, Any]:
         "schema_version": "2.0.0",
         "name": "multi-node-workflow",
         "triggers": [
-            {"id": "trigger_1", "type": "manual_trigger", "config": {}},
+            {"id": "trigger_1", "type": "manual_trigger", "parameters": {}},
         ],
         "nodes": [
             {
                 "id": "cond_1",
                 "type": "condition",
-                "config": {"condition": "${input.value} > 10"},
+                "parameters": {"condition": "${input.value} > 10"},
             },
             {
                 "id": "script_true",
                 "type": "script",
-                "config": {"language": "python", "code": "print('true branch')"},
+                "parameters": {"language": "python", "code": "print('true branch')"},
             },
             {
                 "id": "script_false",
                 "type": "script",
-                "config": {"language": "python", "code": "print('false branch')"},
+                "parameters": {"language": "python", "code": "print('false branch')"},
             },
             {
                 "id": "converge_1",
                 "type": "converge",
-                "config": {},
+                "parameters": {},
             },
         ],
         "edges": [
@@ -198,7 +198,7 @@ class TestWorkflowGraphConstruction:
         defn = {
             "schema_version": "2.0.0",
             "nodes": [
-                {"id": "script_1", "type": "script", "config": {"language": "python", "code": "x=1"}},
+                {"id": "script_1", "type": "script", "parameters": {"language": "python", "code": "x=1"}},
             ],
             "edges": [],
         }
@@ -209,7 +209,7 @@ class TestWorkflowGraphConstruction:
         """Graph rejects non-trigger nodes with no edges."""
         defn = _minimal_workflow()
         defn["nodes"].append(
-            {"id": "orphan", "type": "script", "config": {"language": "python", "code": "x=1"}},
+            {"id": "orphan", "type": "script", "parameters": {"language": "python", "code": "x=1"}},
         )
         with pytest.raises(ValueError, match="Orphan node"):
             WorkflowGraph.from_dict(defn)
@@ -254,7 +254,7 @@ class TestEdgeStructure:
         """Edges with to_port='iterate' are filtered out (loop feedback)."""
         defn = _minimal_workflow()
         defn["nodes"].append(
-            {"id": "loop_1", "type": "loop", "config": {"condition": "true", "type": "while"}},
+            {"id": "loop_1", "type": "loop", "parameters": {"condition": "true", "type": "while"}},
         )
         defn["edges"].append({"from": "script_1", "to": "loop_1"})
         defn["edges"].append({"from": "loop_1", "to": "script_1", "to_port": "iterate"})
@@ -287,7 +287,7 @@ class TestTriggerStructure:
         """Workflow can have multiple triggers."""
         defn = _minimal_workflow()
         defn["triggers"].append(
-            {"id": "trigger_2", "type": "webhook_trigger", "config": {}},
+            {"id": "trigger_2", "type": "webhook_trigger", "parameters": {}},
         )
         defn["edges"].append({"from": "trigger_2", "to": "script_1"})
         graph = WorkflowGraph.from_dict(defn)

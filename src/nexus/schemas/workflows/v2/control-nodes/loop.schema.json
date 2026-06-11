@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/control-nodes/loop",
   "title": "Loop Node",
   "description": "Iterate over collections or conditions (for_each/do_while)",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": [
       "type"

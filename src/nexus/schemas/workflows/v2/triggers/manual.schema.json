@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/triggers/manual",
   "title": "Manual Trigger Node",
   "description": "Workflow entry point triggered manually with user-provided inputs",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "properties": {
       "input_schema": {

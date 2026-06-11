@@ -23,7 +23,7 @@ def _validate_cases_structure(
     if not isinstance(cases, list):
         return f"'cases' must be a list, got {type(cases).__name__}"
     if not cases:
-        return "Missing or empty 'cases' in switch config"
+        return "Missing or empty 'cases' in switch parameters"
     if len(cases) > SWITCH_CASES_HARD_LIMIT:
         return f"Switch node has {len(cases)} cases, exceeding the maximum of {SWITCH_CASES_HARD_LIMIT}"
     return None
@@ -42,7 +42,7 @@ def _validate_case_ports(
     # scheduling both downstream branches instead of just one
     case_ports = [c["port"] for c in cases]
     if len(case_ports) != len(set(case_ports)):
-        return "Duplicate case ports in switch config"
+        return "Duplicate case ports in switch parameters"
 
     # A case port matching default_port would make both the case edge
     # and the default edge share the same from_port, executing both

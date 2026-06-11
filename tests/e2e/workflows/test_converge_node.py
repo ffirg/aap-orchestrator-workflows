@@ -30,32 +30,32 @@ def test_converge_any_2_of_3_strategy(nexus_api: NexusApiRegistry):
             "name": "converge",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {}},
+                {"id": "trigger", "type": "manual_trigger", "parameters": {}},
             ],
             "nodes": [
                 {
                     "id": "branch_a",
                     "name": "Branch A",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Branch A completed"'},
+                    "parameters": {"language": "bash", "code": 'echo "Branch A completed"'},
                 },
                 {
                     "id": "branch_b",
                     "name": "Branch B",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Branch B completed"'},
+                    "parameters": {"language": "bash", "code": 'echo "Branch B completed"'},
                 },
                 {
                     "id": "branch_c",
                     "name": "Branch C (fails)",
                     "type": "script",
-                    "config": {"language": "bash", "code": "exit 1"},
+                    "parameters": {"language": "bash", "code": "exit 1"},
                 },
                 {
                     "id": "converge_node",
                     "name": "Converge Any 2 of 3",
                     "type": "converge",
-                    "config": {
+                    "parameters": {
                         "strategy": "any",
                         "n_required": 2,
                     },
@@ -64,7 +64,7 @@ def test_converge_any_2_of_3_strategy(nexus_api: NexusApiRegistry):
                     "id": "final_action",
                     "name": "Final Action",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Final action executed"'},
+                    "parameters": {"language": "bash", "code": 'echo "Final action executed"'},
                 },
             ],
             "edges": [
@@ -103,38 +103,38 @@ def test_converge_all_strategy(nexus_api: NexusApiRegistry):
             "name": "converge",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {}},
+                {"id": "trigger", "type": "manual_trigger", "parameters": {}},
             ],
             "nodes": [
                 {
                     "id": "branch_a",
                     "name": "Branch A",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Branch A"'},
+                    "parameters": {"language": "bash", "code": 'echo "Branch A"'},
                 },
                 {
                     "id": "branch_b",
                     "name": "Branch B",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Branch B"'},
+                    "parameters": {"language": "bash", "code": 'echo "Branch B"'},
                 },
                 {
                     "id": "branch_c",
                     "name": "Branch C",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Branch C"'},
+                    "parameters": {"language": "bash", "code": 'echo "Branch C"'},
                 },
                 {
                     "id": "converge_node",
                     "name": "Converge All",
                     "type": "converge",
-                    "config": {"strategy": "all"},
+                    "parameters": {"strategy": "all"},
                 },
                 {
                     "id": "final_action",
                     "name": "Final Action",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "All branches completed"'},
+                    "parameters": {"language": "bash", "code": 'echo "All branches completed"'},
                 },
             ],
             "edges": [
@@ -187,38 +187,38 @@ def test_converge_timeout_fail_and_skip_downstream(nexus_api: NexusApiRegistry):
             "name": "converge",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {}},
+                {"id": "trigger", "type": "manual_trigger", "parameters": {}},
             ],
             "nodes": [
                 {
                     "id": "fast_branch",
                     "name": "Fast Branch",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Fast"'},
+                    "parameters": {"language": "bash", "code": 'echo "Fast"'},
                 },
                 {
                     "id": "slow_branch",
                     "name": "Slow Branch",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'sleep 2 && echo "Slow"'},
+                    "parameters": {"language": "bash", "code": 'sleep 2 && echo "Slow"'},
                 },
                 {
                     "id": "intermediate",
                     "name": "Intermediate (should be skipped)",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Intermediate"'},
+                    "parameters": {"language": "bash", "code": 'echo "Intermediate"'},
                 },
                 {
                     "id": "converge_node",
                     "name": "Converge with fail on timeout",
                     "type": "converge",
-                    "config": {"wait_duration": 1},
+                    "parameters": {"wait_duration": 1},
                 },
                 {
                     "id": "downstream_action",
                     "name": "Downstream Action (should be skipped)",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "This should not execute"'},
+                    "parameters": {"language": "bash", "code": 'echo "This should not execute"'},
                 },
             ],
             "edges": [
@@ -257,32 +257,32 @@ def test_converge_no_timeout_when_all_complete(nexus_api: NexusApiRegistry):
             "name": "converge",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {}},
+                {"id": "trigger", "type": "manual_trigger", "parameters": {}},
             ],
             "nodes": [
                 {
                     "id": "branch_a",
                     "name": "Branch A",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "A"'},
+                    "parameters": {"language": "bash", "code": 'echo "A"'},
                 },
                 {
                     "id": "branch_b",
                     "name": "Branch B",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "B"'},
+                    "parameters": {"language": "bash", "code": 'echo "B"'},
                 },
                 {
                     "id": "converge_node",
                     "name": "Converge with long timeout",
                     "type": "converge",
-                    "config": {"wait_duration": 1},
+                    "parameters": {"wait_duration": 1},
                 },
                 {
                     "id": "final_action",
                     "name": "Final Action",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Completed normally"'},
+                    "parameters": {"language": "bash", "code": 'echo "Completed normally"'},
                 },
             ],
             "edges": [
@@ -327,38 +327,38 @@ def test_converge_one_branch_fails_all_strategy(nexus_api: NexusApiRegistry):
             "name": "converge",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {}},
+                {"id": "trigger", "type": "manual_trigger", "parameters": {}},
             ],
             "nodes": [
                 {
                     "id": "success_branch_a",
                     "name": "Success Branch A",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'sleep 1 && echo "Success A"'},
+                    "parameters": {"language": "bash", "code": 'sleep 1 && echo "Success A"'},
                 },
                 {
                     "id": "success_branch_b",
                     "name": "Success Branch B",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'sleep 1 && echo "Success B"'},
+                    "parameters": {"language": "bash", "code": 'sleep 1 && echo "Success B"'},
                 },
                 {
                     "id": "failing_branch",
                     "name": "Failing Branch",
                     "type": "script",
-                    "config": {"language": "bash", "code": "exit 1"},
+                    "parameters": {"language": "bash", "code": "exit 1"},
                 },
                 {
                     "id": "converge_node",
                     "name": "Converge All",
                     "type": "converge",
-                    "config": {"strategy": "all"},
+                    "parameters": {"strategy": "all"},
                 },
                 {
                     "id": "final_action",
                     "name": "Final Action",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Executed"'},
+                    "parameters": {"language": "bash", "code": 'echo "Executed"'},
                 },
             ],
             "edges": [
@@ -399,32 +399,32 @@ def test_converge_branch_failure_any_strategy(nexus_api: NexusApiRegistry):
             "name": "converge",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {}},
+                {"id": "trigger", "type": "manual_trigger", "parameters": {}},
             ],
             "nodes": [
                 {
                     "id": "success_branch",
                     "name": "Success Branch (slow to ensure failures processed first)",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'sleep 1 && echo "Success"'},
+                    "parameters": {"language": "bash", "code": 'sleep 1 && echo "Success"'},
                 },
                 {
                     "id": "failing_branch_a",
                     "name": "Failing Branch A",
                     "type": "script",
-                    "config": {"language": "bash", "code": "exit 1"},
+                    "parameters": {"language": "bash", "code": "exit 1"},
                 },
                 {
                     "id": "failing_branch_b",
                     "name": "Failing Branch B",
                     "type": "script",
-                    "config": {"language": "bash", "code": "exit 1"},
+                    "parameters": {"language": "bash", "code": "exit 1"},
                 },
                 {
                     "id": "converge_node",
                     "name": "Converge Any 2 of 3",
                     "type": "converge",
-                    "config": {
+                    "parameters": {
                         "strategy": "any",
                         "n_required": 2,
                     },
@@ -433,7 +433,7 @@ def test_converge_branch_failure_any_strategy(nexus_api: NexusApiRegistry):
                     "id": "final_action",
                     "name": "Final Action (should not execute)",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Should not run"'},
+                    "parameters": {"language": "bash", "code": 'echo "Should not run"'},
                 },
             ],
             "edges": [
@@ -472,38 +472,38 @@ def test_converge_all_branches_fail(nexus_api: NexusApiRegistry):
             "name": "converge",
             "schema_version": "2.0.0",
             "triggers": [
-                {"id": "trigger", "type": "manual_trigger", "config": {}},
+                {"id": "trigger", "type": "manual_trigger", "parameters": {}},
             ],
             "nodes": [
                 {
                     "id": "failing_branch_a",
                     "name": "Failing Branch A",
                     "type": "script",
-                    "config": {"language": "bash", "code": "exit 1"},
+                    "parameters": {"language": "bash", "code": "exit 1"},
                 },
                 {
                     "id": "failing_branch_b",
                     "name": "Failing Branch B",
                     "type": "script",
-                    "config": {"language": "bash", "code": "exit 1"},
+                    "parameters": {"language": "bash", "code": "exit 1"},
                 },
                 {
                     "id": "failing_branch_c",
                     "name": "Failing Branch C",
                     "type": "script",
-                    "config": {"language": "bash", "code": "exit 1"},
+                    "parameters": {"language": "bash", "code": "exit 1"},
                 },
                 {
                     "id": "converge_node",
                     "name": "Converge",
                     "type": "converge",
-                    "config": {},
+                    "parameters": {},
                 },
                 {
                     "id": "final_action",
                     "name": "Final Action (should not execute)",
                     "type": "script",
-                    "config": {"language": "bash", "code": 'echo "Should not run"'},
+                    "parameters": {"language": "bash", "code": 'echo "Should not run"'},
                 },
             ],
             "edges": [

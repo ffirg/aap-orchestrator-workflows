@@ -30,14 +30,14 @@ WORKFLOW_DEFINITION_V1: WorkflowDefinition = WorkflowDefinition.from_dict(
         "name": "telemetryv1",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger", "type": "manual_trigger", "config": {}},
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
         ],
         "nodes": [
             {
                 "id": "node_v1",
                 "name": "V1 Node",
                 "type": "script",
-                "config": {"language": "python", "code": "print('v1')"},
+                "parameters": {"language": "python", "code": "print('v1')"},
             },
         ],
         "edges": [{"from": "trigger", "to": "node_v1"}],
@@ -49,14 +49,14 @@ WORKFLOW_DEFINITION_V2: WorkflowDefinition = WorkflowDefinition.from_dict(
         "name": "telemetryv2",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger", "type": "manual_trigger", "config": {}},
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
         ],
         "nodes": [
             {
                 "id": "node_v2",
                 "name": "V2 Node",
                 "type": "script",
-                "config": {"language": "python", "code": "print('v2')"},
+                "parameters": {"language": "python", "code": "print('v2')"},
             },
         ],
         "edges": [{"from": "trigger", "to": "node_v2"}],

@@ -69,7 +69,7 @@ async def eda_workflow(test_db_session: AsyncSession, test_user: User) -> Workfl
             {
                 "id": "eda_trigger_1",
                 "type": "eda_trigger",
-                "config": {
+                "parameters": {
                     "webhook_path": "github-deployments",
                 },
             }
@@ -112,7 +112,7 @@ async def eda_workflow_with_schema(test_db_session: AsyncSession, test_user: Use
             {
                 "id": "eda_trigger_validated",
                 "type": "eda_trigger",
-                "config": {
+                "parameters": {
                     "webhook_path": "validated-events",
                     "input_schema": input_schema,
                 },
@@ -407,7 +407,7 @@ class TestCrossTypePathIsolation:
                 "schema_version": "2.0.0",
                 "name": "Generic Webhook Workflow",
                 "triggers": [
-                    {"id": "wh_1", "type": "webhook_trigger", "config": {"webhook_path": shared_path}},
+                    {"id": "wh_1", "type": "webhook_trigger", "parameters": {"webhook_path": shared_path}},
                 ],
                 "nodes": [],
                 "edges": [],
@@ -424,7 +424,7 @@ class TestCrossTypePathIsolation:
                 "schema_version": "2.0.0",
                 "name": "EDA Webhook Workflow",
                 "triggers": [
-                    {"id": "eda_1", "type": "eda_trigger", "config": {"webhook_path": shared_path}},
+                    {"id": "eda_1", "type": "eda_trigger", "parameters": {"webhook_path": shared_path}},
                 ],
                 "nodes": [],
                 "edges": [],
@@ -505,7 +505,7 @@ class TestCrossTypePathIsolation:
                 "schema_version": "2.0.0",
                 "name": "Generic at eda path",
                 "triggers": [
-                    {"id": "wh_1", "type": "webhook_trigger", "config": {"webhook_path": "eda"}},
+                    {"id": "wh_1", "type": "webhook_trigger", "parameters": {"webhook_path": "eda"}},
                 ],
                 "nodes": [],
                 "edges": [],
@@ -522,7 +522,7 @@ class TestCrossTypePathIsolation:
                 "schema_version": "2.0.0",
                 "name": "EDA trigger workflow",
                 "triggers": [
-                    {"id": "eda_1", "type": "eda_trigger", "config": {"webhook_path": "my-trigger"}},
+                    {"id": "eda_1", "type": "eda_trigger", "parameters": {"webhook_path": "my-trigger"}},
                 ],
                 "nodes": [],
                 "edges": [],

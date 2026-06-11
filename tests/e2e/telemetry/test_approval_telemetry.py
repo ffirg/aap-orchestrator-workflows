@@ -66,14 +66,14 @@ def _create_approval_workflow(nexus_api: NexusApiRegistry) -> str:
                     "name": "approval-telemetry",
                     "schema_version": "2.0.0",
                     "triggers": [
-                        {"id": "trigger", "type": "manual_trigger", "config": {}},
+                        {"id": "trigger", "type": "manual_trigger", "parameters": {}},
                     ],
                     "nodes": [
                         {
                             "id": "placeholder",
                             "name": "Placeholder",
                             "type": "script",
-                            "config": {"language": "python", "code": "print('ok')"},
+                            "parameters": {"language": "python", "code": "print('ok')"},
                         },
                     ],
                     "edges": [

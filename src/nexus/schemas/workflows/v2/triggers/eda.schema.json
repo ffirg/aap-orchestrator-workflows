@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/triggers/eda",
   "title": "EDA Trigger Node",
   "description": "Workflow entry point triggered by Event-Driven Ansible webhook events",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": ["webhook_path"],
     "properties": {

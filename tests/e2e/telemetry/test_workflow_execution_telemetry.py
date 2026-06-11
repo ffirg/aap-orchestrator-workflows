@@ -37,14 +37,14 @@ WORKFLOW_DEFINITION: WorkflowDefinition = WorkflowDefinition.from_dict(
         "name": "workflow-exec",
         "schema_version": "2.0.0",
         "triggers": [
-            {"id": "trigger", "type": "manual_trigger", "config": {}},
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
         ],
         "nodes": [
             {
                 "id": "script_task",
                 "name": "Script Task",
                 "type": "script",
-                "config": {
+                "parameters": {
                     "language": "python",
                     "code": "print('telemetry test')",
                 },

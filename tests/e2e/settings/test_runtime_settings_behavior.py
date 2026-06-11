@@ -99,13 +99,13 @@ def test_script_timeout_setting_affects_execution(
             {
                 "name": "runtime_setting",
                 "schema_version": "2.0.0",
-                "triggers": [{"id": "trigger", "type": "manual_trigger", "config": {}}],
+                "triggers": [{"id": "trigger", "type": "manual_trigger", "parameters": {}}],
                 "nodes": [
                     {
                         "id": "slow_script",
                         "name": "Slow Script",
                         "type": "script",
-                        "config": {"language": "bash", "code": "sleep 10 && echo done"},
+                        "parameters": {"language": "bash", "code": "sleep 10 && echo done"},
                     }
                 ],
                 "edges": [{"from": "trigger", "to": "slow_script"}],
@@ -141,13 +141,13 @@ def test_max_loop_iterations_setting_affects_execution(
             {
                 "name": "runtime_setting",
                 "schema_version": "2.0.0",
-                "triggers": [{"id": "trigger", "type": "manual_trigger", "config": {}}],
+                "triggers": [{"id": "trigger", "type": "manual_trigger", "parameters": {}}],
                 "nodes": [
                     {
                         "id": "loop",
                         "name": "Loop",
                         "type": "loop",
-                        "config": {
+                        "parameters": {
                             "type": "do_while",
                             "condition": "1 == 1",
                         },
@@ -156,7 +156,7 @@ def test_max_loop_iterations_setting_affects_execution(
                         "id": "body",
                         "name": "Body",
                         "type": "script",
-                        "config": {"language": "bash", "code": "echo iteration"},
+                        "parameters": {"language": "bash", "code": "echo iteration"},
                     },
                 ],
                 "edges": [

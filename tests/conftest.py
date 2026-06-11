@@ -953,7 +953,7 @@ async def test_workflow_definition() -> dict[str, Any]:
                 "id": "test_activity",
                 "name": "test_activity",
                 "type": "script",
-                "config": {
+                "parameters": {
                     "language": "bash",
                     "code": "echo 'test'",
                 },
@@ -1044,7 +1044,7 @@ async def test_activity_definition() -> dict[str, Any]:
     return {
         "id": "test_activity",
         "type": "script",
-        "config": {"language": "python", "code": "print('test')"},
+        "parameters": {"language": "python", "code": "print('test')"},
     }
 
 

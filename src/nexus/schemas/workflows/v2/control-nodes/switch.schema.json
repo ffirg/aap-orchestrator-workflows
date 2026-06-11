@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/control-nodes/switch",
   "title": "Switch Node",
   "description": "Multi-case expression-based branching",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": [
       "cases"

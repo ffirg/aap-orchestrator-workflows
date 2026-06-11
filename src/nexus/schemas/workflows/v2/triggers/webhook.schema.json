@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/triggers/webhook",
   "title": "Webhook Trigger Node",
   "description": "Workflow entry point triggered by incoming HTTP POST requests from external systems. Supports optional JSON Schema payload validation.",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": ["webhook_path"],
     "properties": {

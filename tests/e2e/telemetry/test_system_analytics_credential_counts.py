@@ -155,7 +155,7 @@ class TestSystemAnalyticsCredentialCounts:
                     {
                         "id": "trigger_manual",
                         "type": "manual_trigger",
-                        "config": {},
+                        "parameters": {},
                     }
                 ],
                 "nodes": [
@@ -163,7 +163,7 @@ class TestSystemAnalyticsCredentialCounts:
                         "id": "api_node",
                         "name": "API call with credential",
                         "type": "http_request",
-                        "config": {
+                        "parameters": {
                             "method": "GET",
                             "url": "https://example.com",
                             "credential_id": cred_id,

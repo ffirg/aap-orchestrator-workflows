@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/executors/agentic",
   "title": "Agentic Node",
   "description": "Execute AI agent tasks with optional tool selection and structured output",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": [
       "prompt"

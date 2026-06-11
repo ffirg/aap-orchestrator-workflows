@@ -18,8 +18,8 @@ def _valid_definition() -> dict[str, Any]:
     return {
         "schema_version": "2.0.0",
         "name": "test-workflow",
-        "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
-        "nodes": [{"id": "n1", "type": "script", "config": {"language": "python", "code": "print(1)"}}],
+        "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+        "nodes": [{"id": "n1", "type": "script", "parameters": {"language": "python", "code": "print(1)"}}],
         "edges": [{"from": "t1", "to": "n1"}],
     }
 
@@ -34,7 +34,7 @@ class TestValidWorkflowDefinition:
         definition: dict[str, Any] = {
             "schema_version": "2.0.0",
             "name": "minimal",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [],
             "edges": [],
         }
@@ -118,7 +118,7 @@ class TestExtraTopLevelFields:
         definition = {
             "schema_version": "2.0.0",
             "name": "test",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [],
             "edges": [],
             "metadata": {"author": "test"},
@@ -130,7 +130,7 @@ class TestExtraTopLevelFields:
         definition = {
             "schema_version": "2.0.0",
             "name": "test",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [],
             "edges": [],
             "description": "some workflow",
@@ -142,7 +142,7 @@ class TestExtraTopLevelFields:
         definition = {
             "schema_version": "2.0.0",
             "name": "test",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [],
             "edges": [],
             "description": None,
@@ -157,8 +157,8 @@ class TestSchemaValidation:
         definition = {
             "schema_version": "2.0.0",
             "name": "test",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
-            "nodes": [{"id": "n1", "type": "totally_fake_type", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [{"id": "n1", "type": "totally_fake_type", "parameters": {}}],
             "edges": [{"from": "t1", "to": "n1"}],
         }
         with pytest.raises(SafeValueError, match="schema validation failed"):
@@ -168,7 +168,7 @@ class TestSchemaValidation:
         definition = {
             "schema_version": "2.0.0",
             "name": "test",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [{"id": "n1", "type": "script"}],
             "edges": [{"from": "t1", "to": "n1"}],
         }
@@ -179,9 +179,9 @@ class TestSchemaValidation:
         definition = {
             "schema_version": "2.0.0",
             "name": "test",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [
-                {"id": "123-bad!", "type": "script", "config": {"language": "python", "code": "x"}},
+                {"id": "123-bad!", "type": "script", "parameters": {"language": "python", "code": "x"}},
             ],
             "edges": [{"from": "t1", "to": "n1"}],
         }
@@ -192,8 +192,8 @@ class TestSchemaValidation:
         definition = {
             "schema_version": "2.0.0",
             "name": "test",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
-            "nodes": [{"id": "n1", "type": "script", "config": {"language": "python", "code": "x"}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [{"id": "n1", "type": "script", "parameters": {"language": "python", "code": "x"}}],
             "edges": [{"from": "t1", "to": "n1", "color": "red", "weight": 5}],
         }
         with pytest.raises(SafeValueError, match="schema validation failed"):
@@ -218,8 +218,8 @@ class TestEdgeReferences:
         definition: dict[str, Any] = {
             "schema_version": "2.0.0",
             "name": "bad-from",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
-            "nodes": [{"id": "n1", "type": "script", "config": {"language": "python", "code": "1"}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [{"id": "n1", "type": "script", "parameters": {"language": "python", "code": "1"}}],
             "edges": [{"from": "ghost", "to": "n1"}],
         }
         with pytest.raises(SafeValueError, match="non-existent node 'ghost'"):
@@ -229,8 +229,8 @@ class TestEdgeReferences:
         definition: dict[str, Any] = {
             "schema_version": "2.0.0",
             "name": "bad-to",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
-            "nodes": [{"id": "n1", "type": "script", "config": {"language": "python", "code": "1"}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [{"id": "n1", "type": "script", "parameters": {"language": "python", "code": "1"}}],
             "edges": [{"from": "t1", "to": "missing"}],
         }
         with pytest.raises(SafeValueError, match="non-existent node 'missing'"):
@@ -244,11 +244,11 @@ class TestCycleDetection:
         definition: dict[str, Any] = {
             "schema_version": "2.0.0",
             "name": "cycle-test",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [
-                {"id": "a", "type": "script", "config": {"language": "python", "code": "1"}},
-                {"id": "b", "type": "script", "config": {"language": "python", "code": "2"}},
-                {"id": "c", "type": "script", "config": {"language": "python", "code": "3"}},
+                {"id": "a", "type": "script", "parameters": {"language": "python", "code": "1"}},
+                {"id": "b", "type": "script", "parameters": {"language": "python", "code": "2"}},
+                {"id": "c", "type": "script", "parameters": {"language": "python", "code": "3"}},
             ],
             "edges": [
                 {"from": "t1", "to": "a"},
@@ -264,9 +264,9 @@ class TestCycleDetection:
         definition: dict[str, Any] = {
             "schema_version": "2.0.0",
             "name": "self-loop",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [
-                {"id": "a", "type": "script", "config": {"language": "python", "code": "1"}},
+                {"id": "a", "type": "script", "parameters": {"language": "python", "code": "1"}},
             ],
             "edges": [
                 {"from": "t1", "to": "a"},
@@ -280,11 +280,11 @@ class TestCycleDetection:
         definition: dict[str, Any] = {
             "schema_version": "2.0.0",
             "name": "dag",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [
-                {"id": "a", "type": "script", "config": {"language": "python", "code": "1"}},
-                {"id": "b", "type": "script", "config": {"language": "python", "code": "2"}},
-                {"id": "c", "type": "script", "config": {"language": "python", "code": "3"}},
+                {"id": "a", "type": "script", "parameters": {"language": "python", "code": "1"}},
+                {"id": "b", "type": "script", "parameters": {"language": "python", "code": "2"}},
+                {"id": "c", "type": "script", "parameters": {"language": "python", "code": "3"}},
             ],
             "edges": [
                 {"from": "t1", "to": "a"},
@@ -299,14 +299,14 @@ class TestCycleDetection:
         definition: dict[str, Any] = {
             "schema_version": "2.0.0",
             "name": "loop-workflow",
-            "triggers": [{"id": "t1", "type": "manual_trigger", "config": {}}],
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
             "nodes": [
                 {
                     "id": "loop_node",
                     "type": "loop",
-                    "config": {"type": "for_each", "items": "${t1.result.items}"},
+                    "parameters": {"type": "for_each", "items": "${t1.result.items}"},
                 },
-                {"id": "body", "type": "script", "config": {"language": "python", "code": "1"}},
+                {"id": "body", "type": "script", "parameters": {"language": "python", "code": "1"}},
             ],
             "edges": [
                 {"from": "t1", "to": "loop_node"},

@@ -54,7 +54,7 @@ async def condition(
     namespace = input_config.get("namespace", {})
 
     if not condition_expr:
-        msg = "Missing 'condition' in config"
+        msg = "Missing 'condition' in parameters"
         raise ApplicationError(msg, type="ConfigError", non_retryable=True)
 
     try:

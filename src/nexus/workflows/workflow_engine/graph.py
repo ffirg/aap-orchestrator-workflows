@@ -15,7 +15,7 @@ class ActivityNode:
 
     id: str
     type: str
-    config: dict[str, Any]
+    parameters: dict[str, Any]
     outputs: dict[str, str] | None
     settings: NodeSettings
 
@@ -23,15 +23,24 @@ class ActivityNode:
         self,
         node_id: str,
         node_type: str,
-        config: dict[str, Any],
+        parameters: dict[str, Any],
         outputs: dict[str, str] | None = None,
         settings: NodeSettings | None = None,
     ) -> None:
-        """Initialize an activity node."""
+        """Initialize an activity node.
+
+        Args:
+            node_id: Unique node identifier
+            node_type: Type of the activity node
+            parameters: Node parameters dictionary
+            outputs: Output extraction mapping (optional)
+            settings: Node level overrides of general behaviors
+
+        """
         self.id = node_id
         self.type = node_type
-        self.config = config
-        self.outputs = outputs
+        self.parameters = parameters
+        self.outputs = outputs  # Output extraction mapping (optional)
         self.settings = settings if settings is not None else NodeSettings()
 
     @classmethod
@@ -40,14 +49,14 @@ class ActivityNode:
         return cls(
             node_id=data["id"],
             node_type=data["type"],
-            config=data.get("config", {}),
+            parameters=data.get("parameters", {}),
             outputs=data.get("outputs"),
             settings=NodeSettings(**(data.get("settings") or {})),
         )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary."""
-        result = {"id": self.id, "type": self.type, "config": self.config}
+        result = {"id": self.id, "type": self.type, "parameters": self.parameters}
         if self.outputs:
             result["outputs"] = self.outputs
         return result

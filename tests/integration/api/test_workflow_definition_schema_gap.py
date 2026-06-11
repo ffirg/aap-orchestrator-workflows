@@ -26,7 +26,7 @@ async def test_fabricated_node_type(jwt_client: AsyncClient) -> None:
     """Fabricated node type violates the node oneOf constraint."""
     payload = _base_payload("fabricated-node-type")
     payload["workflow_definition"]["nodes"] = [
-        {"id": "n1", "type": "totally_fake_type", "config": {}},
+        {"id": "n1", "type": "totally_fake_type", "parameters": {}},
     ]
 
     response = await jwt_client.post("/api/v1/workflows", json=payload)
@@ -52,7 +52,7 @@ async def test_node_missing_id(jwt_client: AsyncClient) -> None:
     """Node without id violates node_base required fields."""
     payload = _base_payload("node-missing-id")
     payload["workflow_definition"]["nodes"] = [
-        {"type": "script", "config": {"language": "python", "code": "x"}},
+        {"type": "script", "parameters": {"language": "python", "code": "x"}},
     ]
 
     response = await jwt_client.post("/api/v1/workflows", json=payload)
@@ -65,7 +65,7 @@ async def test_invalid_node_id_pattern(jwt_client: AsyncClient) -> None:
     """Node ID starting with digit violates pattern ^[a-zA-Z_][a-zA-Z0-9_]*$."""
     payload = _base_payload("invalid-node-id")
     payload["workflow_definition"]["nodes"] = [
-        {"id": "123-starts-with-digit!", "type": "script", "config": {"language": "python", "code": "x"}},
+        {"id": "123-starts-with-digit!", "type": "script", "parameters": {"language": "python", "code": "x"}},
     ]
 
     response = await jwt_client.post("/api/v1/workflows", json=payload)
@@ -90,7 +90,7 @@ async def test_trigger_without_id(jwt_client: AsyncClient) -> None:
     """Trigger node without id violates node_base required fields."""
     payload = _base_payload("trigger-no-id")
     payload["workflow_definition"]["triggers"] = [
-        {"type": "manual_trigger", "config": {}},
+        {"type": "manual_trigger", "parameters": {}},
     ]
 
     response = await jwt_client.post("/api/v1/workflows", json=payload)

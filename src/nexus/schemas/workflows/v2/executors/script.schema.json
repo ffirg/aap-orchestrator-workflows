@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/executors/script",
   "title": "Script Node",
   "description": "Execute scripts in various languages (TEMPORARY - added for initial testing)",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": [
       "language",

@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/executors/approval",
   "title": "Approval Node",
   "description": "Human approval gate that pauses workflow execution until approved or rejected",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "properties": {
       "credential_id": {

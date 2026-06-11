@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/executors/aap_workflow_job_template",
   "title": "AAP Workflow Job Template Node",
   "description": "Launch Ansible Automation Platform workflow job templates",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "description": "Workflow job template must be specified by ID or name. When both are provided, ID takes precedence.",
     "properties": {

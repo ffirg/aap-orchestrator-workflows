@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/control-nodes/converge",
   "title": "Converge Node",
   "description": "Synchronization point that waits for all parallel branches to complete before proceeding.",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "description": "Converge configuration controls how parallel branches are synchronized",
     "required": [],

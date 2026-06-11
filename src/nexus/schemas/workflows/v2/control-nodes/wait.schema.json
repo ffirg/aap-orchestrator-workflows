@@ -3,7 +3,7 @@
   "$id": "https://automation-nexus.io/schemas/workflows/v2/control-nodes/wait",
   "title": "Wait Node",
   "description": "Pause workflow execution for a specified duration in seconds.",
-  "configSchema": {
+  "parameterSchema": {
     "type": "object",
     "required": [
       "duration"

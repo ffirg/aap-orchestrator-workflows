@@ -502,7 +502,7 @@ class TestActivityEventProcessing:
     def test_process_activity_completed_sets_completed_for_approval_nodes(self) -> None:
         """Test that approval activities get COMPLETED status on ACTIVITY_TASK_COMPLETED."""
         self.metadata.activity_definitions_map = {
-            "approval-node": {"id": "approval-node", "type": "approval", "config": {}},
+            "approval-node": {"id": "approval-node", "type": "approval", "parameters": {}},
         }
         self.metadata.pending_activity_updates[1] = {
             "activity_id": "approval-node",
@@ -525,7 +525,7 @@ class TestActivityEventProcessing:
     def test_process_activity_completed_sets_completed_for_non_approval_nodes(self) -> None:
         """Test that non-approval activities still get COMPLETED status."""
         self.metadata.activity_definitions_map = {
-            "script-node": {"id": "script-node", "type": "script", "config": {}},
+            "script-node": {"id": "script-node", "type": "script", "parameters": {}},
         }
         self.metadata.pending_activity_updates[1] = {
             "activity_id": "script-node",

@@ -44,7 +44,7 @@ def _workflow_definition(credential_id: str, model: str) -> WorkflowDefinition:
                 {
                     "id": "trigger_manual",
                     "type": "manual_trigger",
-                    "config": {},
+                    "parameters": {},
                 }
             ],
             "nodes": [
@@ -52,7 +52,7 @@ def _workflow_definition(credential_id: str, model: str) -> WorkflowDefinition:
                     "id": "agentic_task",
                     "name": "Agentic Task",
                     "type": "agentic",
-                    "config": {
+                    "parameters": {
                         "prompt": (
                             "You MUST use the get_greeting tool to greet jimmy. "
                             "Do not answer without calling the tool first."

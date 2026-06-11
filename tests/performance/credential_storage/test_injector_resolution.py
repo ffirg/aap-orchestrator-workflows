@@ -129,7 +129,7 @@ COMPLEX_INJECTOR: dict[str, Any] = {
         "SERVICE_KEY": "{{api_key}}",
     },
     "file": {
-        "config": "host={{host}}\nport={{port}}\nuser={{username}}\npass={{password}}",
+        "parameters": "host={{host}}\nport={{port}}\nuser={{username}}\npass={{password}}",
         "key_file": "{{ssh_private_key}}",
     },
 }

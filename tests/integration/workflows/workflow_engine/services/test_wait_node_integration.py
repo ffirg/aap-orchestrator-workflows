@@ -63,7 +63,7 @@ triggers:
 nodes:
 - id: wait_node
   type: wait
-  config:
+  parameters:
     duration: {wait_seconds}
 edges:
 - from: trigger_manual

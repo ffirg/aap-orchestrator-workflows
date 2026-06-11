@@ -60,20 +60,20 @@ def _build_approval_graph(*, with_predecessor: bool = True, with_successor: bool
     Structure: trigger -> [scan ->] approval -> [deploy]
     """
     backend = InMemoryGraphBackend()
-    backend.add_node("trigger", {"id": "trigger", "type": "manual_trigger", "config": {}})
+    backend.add_node("trigger", {"id": "trigger", "type": "manual_trigger", "parameters": {}})
     backend.add_node(
         "approval",
         {
             "id": "approval",
             "type": "approval",
-            "config": {"name": "Review Deployment"},
+            "parameters": {"name": "Review Deployment"},
         },
     )
 
     if with_predecessor:
         backend.add_node(
             "scan",
-            {"id": "scan", "type": "script", "config": {"name": "Security Scan"}},
+            {"id": "scan", "type": "script", "parameters": {"name": "Security Scan"}},
         )
         backend.add_edge("trigger", "scan", None)
         backend.add_edge("scan", "approval", None)
@@ -83,7 +83,7 @@ def _build_approval_graph(*, with_predecessor: bool = True, with_successor: bool
     if with_successor:
         backend.add_node(
             "deploy",
-            {"id": "deploy", "type": "script", "config": {"name": "Deploy to Prod"}},
+            {"id": "deploy", "type": "script", "parameters": {"name": "Deploy to Prod"}},
         )
         backend.add_edge("approval", "deploy", {"from_port": "approved"})
 
@@ -100,7 +100,7 @@ class TestGetPreviousStepContext:
         wf = _make_workflow()
 
         backend = InMemoryGraphBackend()
-        backend.add_node("orphan", {"id": "orphan", "type": "approval", "config": {}})
+        backend.add_node("orphan", {"id": "orphan", "type": "approval", "parameters": {}})
         isolated_graph = WorkflowGraph(backend)
 
         result = wf._get_previous_step_context("orphan", isolated_graph)
@@ -125,8 +125,8 @@ class TestGetPreviousStepContext:
         """Falls back to node ID when config has no name."""
         wf = _make_workflow()
         backend = InMemoryGraphBackend()
-        backend.add_node("prev_node", {"id": "prev_node", "type": "task", "config": {}})
-        backend.add_node("approval", {"id": "approval", "type": "approval", "config": {}})
+        backend.add_node("prev_node", {"id": "prev_node", "type": "task", "parameters": {}})
+        backend.add_node("approval", {"id": "approval", "type": "approval", "parameters": {}})
         backend.add_edge("prev_node", "approval", None)
         graph = WorkflowGraph(backend)
 
@@ -183,7 +183,7 @@ class TestPrepareApprovalArgs:
         graph = _build_approval_graph()
         node = ActivityNode("approval", "approval", {"name": "Review Deployment"})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         assert len(args) == 7
         assert args[0] == "exec-456"  # execution_id
@@ -196,7 +196,7 @@ class TestPrepareApprovalArgs:
         graph = _build_approval_graph()
         node = ActivityNode("approval", "approval", {"name": "Review"})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         next_step = args[3]
         assert next_step["id"] == "deploy"
@@ -212,7 +212,7 @@ class TestPrepareApprovalArgs:
         node = ActivityNode("approval", "approval", {"name": "Review"})
 
         with pytest.raises(SafeValueError, match="has no approved successor"):
-            wf._prepare_approval_args(node, graph, node.config)
+            wf._prepare_approval_args(node, graph, node.parameters)
 
     def test_workflow_context_populated(self) -> None:
         """Workflow context includes name and trigger inputs."""
@@ -222,7 +222,7 @@ class TestPrepareApprovalArgs:
         graph = _build_approval_graph()
         node = ActivityNode("approval", "approval", {"name": "Review"})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         ctx = args[4]
         assert ctx["workflow_name"] == "Production Pipeline"
@@ -235,7 +235,7 @@ class TestPrepareApprovalArgs:
         graph = _build_approval_graph()
         node = ActivityNode("approval", "approval", {"name": "Review"})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         ctx = args[4]
         assert ctx["inputs"] == {}
@@ -246,7 +246,7 @@ class TestPrepareApprovalArgs:
         graph = _build_approval_graph()
         node = ActivityNode("approval", "approval", {"name": "Review", "decision_window": 3600})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         timeout_at = args[5]
         assert timeout_at is not None
@@ -260,7 +260,7 @@ class TestPrepareApprovalArgs:
         graph = _build_approval_graph()
         node = ActivityNode("approval", "approval", {"name": "Review"})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         timeout_at = args[5]
         assert timeout_at is not None
@@ -274,7 +274,7 @@ class TestPrepareApprovalArgs:
         graph = _build_approval_graph()
         node = ActivityNode("approval", "approval", {"name": "Review"})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         assert args[6] is None
 
@@ -282,16 +282,16 @@ class TestPrepareApprovalArgs:
         """Name falls back to 'Approval for {id}' when config has no name."""
         wf = _make_workflow()
         backend = InMemoryGraphBackend()
-        backend.add_node("trigger", {"id": "trigger", "type": "manual_trigger", "config": {}})
-        backend.add_node("my_approval", {"id": "my_approval", "type": "approval", "config": {}})
-        backend.add_node("next", {"id": "next", "type": "script", "config": {"name": "Next Step"}})
+        backend.add_node("trigger", {"id": "trigger", "type": "manual_trigger", "parameters": {}})
+        backend.add_node("my_approval", {"id": "my_approval", "type": "approval", "parameters": {}})
+        backend.add_node("next", {"id": "next", "type": "script", "parameters": {"name": "Next Step"}})
         backend.add_edge("trigger", "my_approval", None)
         backend.add_edge("my_approval", "next", {"from_port": "approved"})
         graph = WorkflowGraph(backend)
         graph.metadata = {"name": "Test"}
         node = ActivityNode("my_approval", "approval", {})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         assert args[2] == "Approval for my_approval"
 
@@ -302,7 +302,7 @@ class TestPrepareApprovalArgs:
         graph.metadata = {}
         node = ActivityNode("approval", "approval", {"name": "Review"})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         ctx = args[4]
         assert ctx["workflow_name"] == "Unknown"
@@ -314,7 +314,7 @@ class TestPrepareApprovalArgs:
         graph.metadata = {"name": None}
         node = ActivityNode("approval", "approval", {"name": "Review"})
 
-        args = wf._prepare_approval_args(node, graph, node.config)
+        args = wf._prepare_approval_args(node, graph, node.parameters)
 
         ctx = args[4]
         assert ctx["workflow_name"] == "Unknown"

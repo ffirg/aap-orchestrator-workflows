@@ -52,7 +52,7 @@ _ACTIVITY_DEFS: list[dict[str, object]] = [
     {
         "id": f"step-{i}",
         "type": "script",
-        "config": {"language": "bash", "code": "echo ok"},
+        "parameters": {"language": "bash", "code": "echo ok"},
     }
     for i in range(_ACTIVITIES_PER_WORKFLOW)
 ]

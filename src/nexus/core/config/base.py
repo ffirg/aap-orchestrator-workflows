@@ -440,11 +440,6 @@ class AuditSettings(BaseSettings):
     Note: This class should not be instantiated directly. Use Settings via get_settings().
     """
 
-    auditing_enabled: bool = Field(
-        default=True,
-        description="Enable or disable the audit system globally",
-    )
-
     audit_outbox_poll_interval_seconds: float = Field(
         default=5.0,
         description="Seconds between audit outbox worker cycles (publishes events to OTEL collector)",

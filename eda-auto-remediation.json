@@ -1,0 +1,309 @@
+{
+  "name": "EDA Auto-Remediation",
+  "edges": [
+    {
+      "to": "analyze_alert",
+      "from": "trigger"
+    },
+    {
+      "to": "ai_decision",
+      "from": "analyze_alert"
+    },
+    {
+      "to": "parse_decision",
+      "from": "ai_decision"
+    },
+    {
+      "to": "check_decision",
+      "from": "parse_decision"
+    },
+    {
+      "to": "run_remediation",
+      "from": "check_decision",
+      "from_port": "true"
+    },
+    {
+      "to": "escalate_approval",
+      "from": "check_decision",
+      "from_port": "false"
+    },
+    {
+      "to": "check_remediation",
+      "from": "run_remediation"
+    },
+    {
+      "to": "notify_success",
+      "from": "check_remediation",
+      "from_port": "true"
+    },
+    {
+      "to": "notify_failed",
+      "from": "check_remediation",
+      "from_port": "false"
+    },
+    {
+      "to": "manual_remediation",
+      "from": "escalate_approval",
+      "from_port": "approved"
+    },
+    {
+      "to": "notify_rejected",
+      "from": "escalate_approval",
+      "from_port": "rejected"
+    },
+    {
+      "to": "notify_escalated",
+      "from": "manual_remediation"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "analyze_alert",
+      "name": "Analyze Alert",
+      "type": "aap_job_template",
+      "config": {
+        "limit": "localhost",
+        "extra_vars": {
+          "alert_url": "${trigger.alert_url}",
+          "alert_error": "${trigger.alert_error}",
+          "alert_source": "${trigger.alert_source}",
+          "alert_status": "${trigger.alert_status}",
+          "remediation_operation": "analyze"
+        },
+        "credential_id": "9453fba0-4d3c-4375-b64e-d5640f83272c",
+        "job_template_name": "platform-ops | Website Remediation",
+        "organization_name": "Default"
+      },
+      "outputs": {
+        "confidence": "${result.artifacts.website_remediation.analysis.confidence}",
+        "service_name": "${result.artifacts.website_remediation.analysis.service_name}",
+        "classification": "${result.artifacts.website_remediation.analysis.classification}",
+        "can_auto_remediate": "${result.artifacts.website_remediation.analysis.can_auto_remediate}",
+        "recommended_action": "${result.artifacts.website_remediation.analysis.recommended_action}"
+      }
+    },
+    {
+      "id": "ai_decision",
+      "name": "AI Decision",
+      "type": "agentic",
+      "config": {
+        "model": "anthropic/claude-sonnet-4",
+        "prompt": "You are an SRE assistant analyzing a website failure alert.\n\nAlert Details:\n- URL: ${trigger.alert_url}\n- Status: ${trigger.alert_status}\n- Error: ${trigger.alert_error}\n- Classification: ${analyze_alert.classification}\n- Service: ${analyze_alert.service_name}\n- Recommended Action: ${analyze_alert.recommended_action}\n- Can Auto-Remediate: ${analyze_alert.can_auto_remediate}\n- Confidence: ${analyze_alert.confidence}\n\nBased on this analysis, decide whether to:\n1. AUTO_REMEDIATE - If confidence is high and the issue is safe to fix automatically\n2. ESCALATE - If the issue requires human review or is too risky\n\nProvide your decision as JSON with these exact keys: decision, reason, risk_level",
+        "credential_id": "9453fba0-4d3c-4375-b64e-d5640f83272c",
+        "response_schema": {
+          "type": "object",
+          "required": [
+            "decision",
+            "reason",
+            "risk_level"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "AUTO_REMEDIATE",
+                "ESCALATE"
+              ],
+              "type": "string"
+            },
+            "risk_level": {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "type": "string"
+            }
+          }
+        }
+      },
+      "outputs": {
+        "reason": "${result.result.content.reason}",
+        "decision": "${result.result.content.decision}",
+        "risk_level": "${result.result.content.risk_level}"
+      }
+    },
+    {
+      "id": "parse_decision",
+      "name": "Parse AI Decision",
+      "type": "script",
+      "config": {
+        "code": "import json\nimport os\n\n# AI decision is now structured output\ndecision = os.getenv('DECISION', 'ESCALATE')\nreason = os.getenv('REASON', 'Unknown')\nrisk = os.getenv('RISK', 'high')\n\nresult = {\n    'decision': decision,\n    'should_auto_remediate': decision == 'AUTO_REMEDIATE',\n    'reason': reason,\n    'risk_level': risk\n}\nprint(json.dumps(result))",
+        "language": "python",
+        "environment": {
+          "RISK": "${ai_decision.result.content.risk_level}",
+          "REASON": "${ai_decision.result.content.reason}",
+          "DECISION": "${ai_decision.result.content.decision}"
+        }
+      },
+      "outputs": {
+        "reason": "${result.stdout_json.reason}",
+        "decision": "${result.stdout_json.decision}",
+        "risk_level": "${result.stdout_json.risk_level}",
+        "should_auto_remediate": "${result.stdout_json.should_auto_remediate}"
+      }
+    },
+    {
+      "id": "check_decision",
+      "name": "Auto-Remediate?",
+      "type": "condition",
+      "config": {
+        "condition": "${parse_decision.should_auto_remediate} == True"
+      }
+    },
+    {
+      "id": "run_remediation",
+      "name": "Run Remediation",
+      "type": "aap_job_template",
+      "config": {
+        "limit": "localhost",
+        "extra_vars": {
+          "alert_url": "${trigger.alert_url}",
+          "alert_error": "${trigger.alert_error}",
+          "alert_source": "${trigger.alert_source}",
+          "alert_status": "${trigger.alert_status}",
+          "remediation_operation": "remediate"
+        },
+        "credential_id": "9453fba0-4d3c-4375-b64e-d5640f83272c",
+        "job_template_name": "platform-ops | Website Remediation",
+        "organization_name": "Default"
+      },
+      "outputs": {
+        "remediation_message": "${result.artifacts.website_remediation.remediation.message}",
+        "remediation_success": "${result.artifacts.website_remediation.remediation.success}"
+      }
+    },
+    {
+      "id": "check_remediation",
+      "name": "Remediation Successful?",
+      "type": "condition",
+      "config": {
+        "condition": "${run_remediation.remediation_success} == True"
+      }
+    },
+    {
+      "id": "notify_success",
+      "name": "Notify: Auto-Remediated",
+      "type": "script",
+      "config": {
+        "code": "import json\nimport os\n\ndata = {\n    'outcome': 'auto_remediated',\n    'title': 'Auto-Remediation Successful',\n    'message': f\"Service {os.getenv('SERVICE')} was automatically remediated. Action: {os.getenv('ACTION')}\",\n    'url': os.getenv('URL'),\n    'classification': os.getenv('CLASSIFICATION'),\n    'ai_reason': os.getenv('AI_REASON')\n}\nprint(f\"=== {data['title']} ===\")\nprint(data['message'])\nprint(json.dumps(data))",
+        "language": "python",
+        "environment": {
+          "URL": "${trigger.alert_url}",
+          "ACTION": "${analyze_alert.recommended_action}",
+          "SERVICE": "${analyze_alert.service_name}",
+          "AI_REASON": "${parse_decision.reason}",
+          "CLASSIFICATION": "${analyze_alert.classification}"
+        }
+      }
+    },
+    {
+      "id": "notify_failed",
+      "name": "Notify: Remediation Failed",
+      "type": "script",
+      "config": {
+        "code": "import json\nimport os\n\ndata = {\n    'outcome': 'remediation_failed',\n    'title': 'Auto-Remediation Failed',\n    'message': f\"Auto-remediation of {os.getenv('URL')} failed. Manual intervention required.\",\n    'url': os.getenv('URL'),\n    'classification': os.getenv('CLASSIFICATION'),\n    'error': os.getenv('ERROR')\n}\nprint(f\"=== {data['title']} ===\")\nprint(data['message'])\nprint(json.dumps(data))",
+        "language": "python",
+        "environment": {
+          "URL": "${trigger.alert_url}",
+          "ERROR": "${trigger.alert_error}",
+          "CLASSIFICATION": "${analyze_alert.classification}"
+        }
+      }
+    },
+    {
+      "id": "escalate_approval",
+      "name": "Escalation Review",
+      "type": "approval",
+      "config": {
+        "approvers": [
+          "admin"
+        ],
+        "on_timeout": "fail",
+        "approver_timeout": 86400
+      }
+    },
+    {
+      "id": "manual_remediation",
+      "name": "Manual Remediation",
+      "type": "aap_job_template",
+      "config": {
+        "limit": "localhost",
+        "extra_vars": {
+          "alert_url": "${trigger.alert_url}",
+          "alert_error": "${trigger.alert_error}",
+          "alert_source": "${trigger.alert_source}",
+          "alert_status": "${trigger.alert_status}",
+          "remediation_operation": "remediate"
+        },
+        "credential_id": "9453fba0-4d3c-4375-b64e-d5640f83272c",
+        "job_template_name": "platform-ops | Website Remediation",
+        "organization_name": "Default"
+      }
+    },
+    {
+      "id": "notify_escalated",
+      "name": "Notify: Escalated & Remediated",
+      "type": "script",
+      "config": {
+        "code": "import json\nimport os\n\ndata = {\n    'outcome': 'escalated_remediated',\n    'title': 'Escalation Resolved',\n    'message': f\"Escalated issue for {os.getenv('URL')} was manually approved and remediated.\",\n    'url': os.getenv('URL'),\n    'classification': os.getenv('CLASSIFICATION'),\n    'ai_reason': os.getenv('AI_REASON')\n}\nprint(f\"=== {data['title']} ===\")\nprint(data['message'])\nprint(json.dumps(data))",
+        "language": "python",
+        "environment": {
+          "URL": "${trigger.alert_url}",
+          "AI_REASON": "${parse_decision.reason}",
+          "CLASSIFICATION": "${analyze_alert.classification}"
+        }
+      }
+    },
+    {
+      "id": "notify_rejected",
+      "name": "Notify: Escalation Rejected",
+      "type": "script",
+      "config": {
+        "code": "import json\nimport os\n\ndata = {\n    'outcome': 'escalation_rejected',\n    'title': 'Escalation Rejected',\n    'message': f\"Manual remediation for {os.getenv('URL')} was rejected. Issue remains unresolved.\",\n    'url': os.getenv('URL'),\n    'classification': os.getenv('CLASSIFICATION'),\n    'ai_reason': os.getenv('AI_REASON')\n}\nprint(f\"=== {data['title']} ===\")\nprint(data['message'])\nprint(json.dumps(data))",
+        "language": "python"
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "trigger",
+      "name": "Trigger",
+      "type": "manual_trigger",
+      "config": {
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "alert_url",
+            "alert_status"
+          ],
+          "properties": {
+            "alert_url": {
+              "type": "string",
+              "description": "URL that failed monitoring check"
+            },
+            "alert_error": {
+              "type": "string",
+              "default": "unknown",
+              "description": "Error message from monitoring"
+            },
+            "alert_source": {
+              "type": "string",
+              "default": "eda",
+              "description": "Source of the alert"
+            },
+            "alert_status": {
+              "type": "string",
+              "default": "down",
+              "description": "Alert status (down, degraded, etc.)"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "description": "AI-assisted remediation triggered by EDA website monitoring alerts. Analyzes failures and auto-remediates or escalates.",
+  "schema_version": "2.0.0"
+}

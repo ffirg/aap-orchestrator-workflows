@@ -41,7 +41,7 @@ The audit framework provides **comprehensive, type-safe event tracking** for cap
 graph TB
     subgraph "Event Sources"
         A1[Domain Events]
-        A2[audit Decorator]
+        A2["@audit Decorator"]
         A3[audit_context Manager]
         A4[AuditMiddleware]
         A5[Database Triggers<br/>CRUD Operations]

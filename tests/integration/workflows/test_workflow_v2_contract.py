@@ -490,3 +490,239 @@ class TestWorkflowResultResponse:
         assert restored.execution_id == original.execution_id
         assert restored.completed_activities == original.completed_activities
         assert restored.activity_outputs == original.activity_outputs
+
+
+# ---------------------------------------------------------------------------
+# Node settings validation (regression test for missing nodeSettings bug)
+# ---------------------------------------------------------------------------
+
+
+class TestNodeSettingsValidation:
+    """Validate that workflows with node-level settings validate correctly.
+
+    These tests ensure the schema properly validates all three tiers of node settings:
+    - nodeSettingsFull: continue_on_failure + timeout + retry_policy
+    - nodeSettingsNoRetry: continue_on_failure + timeout (no retry)
+    - nodeSettingsCof: continue_on_failure only
+
+    Regression coverage for the missing nodeSettings $ref bug from PR #1301.
+    """
+
+    def setup_method(self) -> None:
+        self.validator = WorkflowValidator()
+
+    def test_script_node_with_settings_no_retry_tier(self) -> None:
+        """Script nodes use nodeSettingsNoRetry tier (cof + timeout, no retry)."""
+        defn = {
+            "schema_version": "2.0.0",
+            "name": "test-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {
+                    "id": "script_1",
+                    "type": "script",
+                    "parameters": {"language": "python", "code": "print('hello')"},
+                    "settings": {"continue_on_failure": True, "timeout": 300},
+                },
+            ],
+            "edges": [{"from": "t1", "to": "script_1"}],
+        }
+        # Should not raise
+        self.validator.validate_workflow_definition(defn)
+
+    def test_aap_job_template_with_settings_full_tier(self) -> None:
+        """AAP job template nodes use nodeSettingsFull tier (cof + timeout + retry)."""
+        defn = {
+            "schema_version": "2.0.0",
+            "name": "test-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {
+                    "id": "aap_1",
+                    "type": "aap_job_template",
+                    "parameters": {
+                        "job_template_id": 42,
+                    },
+                    "settings": {
+                        "continue_on_failure": True,
+                        "timeout": 600,
+                        "retry_policy": {"max_retries": 3, "initial_interval": 10},
+                    },
+                },
+            ],
+            "edges": [{"from": "t1", "to": "aap_1"}],
+        }
+        # Should not raise
+        self.validator.validate_workflow_definition(defn)
+
+    def test_converge_node_with_settings_cof_tier(self) -> None:
+        """Converge nodes use nodeSettingsCof tier (continue_on_failure only)."""
+        defn = {
+            "schema_version": "2.0.0",
+            "name": "test-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {
+                    "id": "script_1",
+                    "type": "script",
+                    "parameters": {"language": "python", "code": "print('a')"},
+                },
+                {
+                    "id": "script_2",
+                    "type": "script",
+                    "parameters": {"language": "python", "code": "print('b')"},
+                },
+                {
+                    "id": "converge_1",
+                    "type": "converge",
+                    "parameters": {},
+                    "settings": {"continue_on_failure": False},
+                },
+            ],
+            "edges": [
+                {"from": "t1", "to": "script_1"},
+                {"from": "t1", "to": "script_2"},
+                {"from": "script_1", "to": "converge_1"},
+                {"from": "script_2", "to": "converge_1"},
+            ],
+        }
+        # Should not raise
+        self.validator.validate_workflow_definition(defn)
+
+    def test_approval_node_with_settings_no_retry_tier(self) -> None:
+        """Approval nodes use nodeSettingsNoRetry tier (cof + timeout, no retry)."""
+        defn = {
+            "schema_version": "2.0.0",
+            "name": "test-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {
+                    "id": "approval_1",
+                    "type": "approval",
+                    "parameters": {
+                        "approver_users": ["admin"],
+                        "prompt": "Approve this?",
+                        "fallback_decision": "reject",
+                        "decision_window": 3600,
+                    },
+                    "settings": {"continue_on_failure": True, "timeout": 7200},
+                },
+            ],
+            "edges": [{"from": "t1", "to": "approval_1"}],
+        }
+        # Should not raise
+        self.validator.validate_workflow_definition(defn)
+
+    def test_http_request_with_settings_full_tier(self) -> None:
+        """HTTP request nodes use nodeSettingsFull tier (cof + timeout + retry)."""
+        defn = {
+            "schema_version": "2.0.0",
+            "name": "test-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {
+                    "id": "http_1",
+                    "type": "http_request",
+                    "parameters": {
+                        "url": "https://api.example.com/data",
+                        "method": "GET",
+                    },
+                    "settings": {
+                        "continue_on_failure": False,
+                        "timeout": 30,
+                        "retry_policy": {
+                            "max_retries": 5,
+                            "initial_interval": 2,
+                            "max_interval": 60,
+                            "backoff_coefficient": 2.0,
+                        },
+                    },
+                },
+            ],
+            "edges": [{"from": "t1", "to": "http_1"}],
+        }
+        # Should not raise
+        self.validator.validate_workflow_definition(defn)
+
+    def test_rejects_retry_policy_on_script_node(self) -> None:
+        """Script nodes (NoRetry tier) should reject retry_policy."""
+        defn = {
+            "schema_version": "2.0.0",
+            "name": "test-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {
+                    "id": "script_1",
+                    "type": "script",
+                    "parameters": {"language": "python", "code": "print('hello')"},
+                    "settings": {
+                        "continue_on_failure": True,
+                        "retry_policy": {"max_retries": 3},  # Invalid for script
+                    },
+                },
+            ],
+            "edges": [{"from": "t1", "to": "script_1"}],
+        }
+        with pytest.raises(SafeValueError, match="schema validation failed"):
+            self.validator.validate_workflow_definition(defn)
+
+    def test_rejects_timeout_on_converge_node(self) -> None:
+        """Converge nodes (Cof tier) should reject timeout."""
+        defn = {
+            "schema_version": "2.0.0",
+            "name": "test-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {
+                    "id": "script_1",
+                    "type": "script",
+                    "parameters": {"language": "python", "code": "print('a')"},
+                },
+                {
+                    "id": "converge_1",
+                    "type": "converge",
+                    "parameters": {},
+                    "settings": {
+                        "continue_on_failure": False,
+                        "timeout": 60,  # Invalid for converge
+                    },
+                },
+            ],
+            "edges": [
+                {"from": "t1", "to": "script_1"},
+                {"from": "script_1", "to": "converge_1"},
+            ],
+        }
+        with pytest.raises(SafeValueError, match="schema validation failed"):
+            self.validator.validate_workflow_definition(defn)
+
+    def test_settings_field_is_optional(self) -> None:
+        """Settings field is optional on all node types."""
+        defn = {
+            "schema_version": "2.0.0",
+            "name": "test-workflow",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {
+                    "id": "script_1",
+                    "type": "script",
+                    "parameters": {"language": "python", "code": "print('hello')"},
+                    # No settings field - should use defaults
+                },
+                {
+                    "id": "http_1",
+                    "type": "http_request",
+                    "parameters": {
+                        "url": "https://api.example.com",
+                        "method": "POST",
+                    },
+                    # No settings field - should use defaults
+                },
+            ],
+            "edges": [
+                {"from": "t1", "to": "script_1"},
+                {"from": "script_1", "to": "http_1"},
+            ],
+        }
+        # Should not raise - settings is optional
+        self.validator.validate_workflow_definition(defn)

@@ -4,15 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from logging.config import fileConfig
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from alembic import context
 
 if TYPE_CHECKING:
-    from collections.abc import MutableMapping
-
     from sqlalchemy.engine import Connection
-    from sqlalchemy.schema import SchemaItem
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlmodel import SQLModel
@@ -34,32 +31,6 @@ if config.config_file_name is not None:
 # Set target metadata from models
 target_metadata = SQLModel.metadata
 
-# Tables whose models still exist but are not managed by the main Alembic
-# environment.  The ``audit_events`` model will be removed with AAP-78346.
-_EXCLUDED_TABLES: frozenset[str] = frozenset({"audit_events"})
-
-
-def _include_name(
-    name: str | None,
-    type_: Literal["schema", "table", "column", "index", "unique_constraint", "foreign_key_constraint"],
-    _parent_names: MutableMapping[Literal["schema_name", "table_name", "schema_qualified_table_name"], str | None],
-) -> bool:
-    """Exclude tables managed by other Alembic environments (reflected side)."""
-    if type_ == "table":
-        return name not in _EXCLUDED_TABLES
-    return True
-
-
-def _include_object(
-    object: SchemaItem,  # noqa: A002, ARG001
-    name: str | None,
-    type_: Literal["schema", "table", "column", "index", "unique_constraint", "foreign_key_constraint"],
-    reflected: bool,  # noqa: FBT001, ARG001
-    compare_to: SchemaItem | None,  # noqa: ARG001
-) -> bool:
-    """Exclude tables managed by other Alembic environments (metadata side)."""
-    return not (type_ == "table" and name in _EXCLUDED_TABLES)
-
 
 # Use the same database URL from centralized settings unless overridden.
 config.set_main_option(
@@ -78,8 +49,6 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
         compare_server_default=True,
-        include_name=_include_name,
-        include_object=_include_object,
     )
 
     with context.begin_transaction():
@@ -95,8 +64,6 @@ def do_run_migrations(connection: Connection) -> None:
         include_schemas=True,
         compare_type=True,
         compare_server_default=True,
-        include_name=_include_name,
-        include_object=_include_object,
     )
 
     with context.begin_transaction():

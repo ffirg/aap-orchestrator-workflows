@@ -174,9 +174,37 @@ class FileStorageSettings(BaseSettings):
         description="S3 secret key — set via APP_S3_SECRET_ACCESS_KEY",
     )
 
+    s3_verify_ssl: bool = Field(
+        default=True,
+        description="Verify TLS certificate for S3 endpoint; disable only for development",
+    )
+
+    s3_ca_bundle: str | None = Field(
+        default=None,
+        description="Path to CA bundle for S3 endpoint TLS verification (e.g. OCP cluster CA)",
+    )
+
     file_retention_ttl_hours: int | None = Field(
         default=None,
         description="Default file retention TTL in hours; null means no expiration",
+    )
+
+    file_cleanup_interval_seconds: float = Field(
+        default=3600.0,
+        description="Seconds between periodic file cleanup cycles",
+        gt=0,
+    )
+
+    file_cleanup_batch_size: int = Field(
+        default=1000,
+        description="Maximum number of expired files to process per cleanup batch",
+        ge=1,
+    )
+
+    file_multipart_cleanup_threshold_hours: int = Field(
+        default=24,
+        description="Hours after which incomplete S3 multipart uploads are aborted",
+        ge=1,
     )
 
 

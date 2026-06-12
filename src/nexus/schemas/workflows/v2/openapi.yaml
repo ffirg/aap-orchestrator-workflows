@@ -585,7 +585,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ErrorData'
+                $ref: '../../base/shared-resources.openapi.yaml#/components/schemas/ErrorData'
         '422':
           $ref: '../../base/shared-resources.openapi.yaml#/components/responses/ValidationError'
         '500':
@@ -637,7 +637,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ErrorData'
+                $ref: '../../base/shared-resources.openapi.yaml#/components/schemas/ErrorData'
         '422':
           $ref: '../../base/shared-resources.openapi.yaml#/components/responses/ValidationError'
         '500':

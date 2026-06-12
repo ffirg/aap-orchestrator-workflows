@@ -168,7 +168,7 @@ components:
             - type: 'null'
           title: Deleted By
         version:
-          $ref: '#/components/schemas/WorkflowVersionRead'
+          $ref: './openapi.yaml#/components/schemas/WorkflowVersionRead'
           description: Current active version details
 
     ActivityData:

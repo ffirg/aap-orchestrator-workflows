@@ -991,7 +991,7 @@ class NexusWorkflow(WorkflowConvergeMixin):
             "output": previous_output,
         }
 
-    def _prepare_approval_args(
+    async def _prepare_approval_args(
         self,
         node: "ActivityNode",
         graph: "WorkflowGraph",
@@ -999,7 +999,7 @@ class NexusWorkflow(WorkflowConvergeMixin):
     ) -> list[Any]:
         """Build the positional argument list for create_approval_request_activity.
 
-        Returns a 7-element list matching the activity signature in
+        Returns a 9-element list matching the activity signature in
         ``approval_activity.create_approval_request_activity``::
 
             [0] execution_id:       str            — parent workflow execution ID
@@ -1009,6 +1009,8 @@ class NexusWorkflow(WorkflowConvergeMixin):
             [4] workflow_context:   dict[str, Any]  — workflow name, inputs, previous step
             [5] timeout_at:         str | None      — ISO datetime when the request expires
             [6] next_step_rejected: dict[str, Any] | None — first activity if rejected
+            [7] approver_user_ids:  list[str] | None — user UUIDs who can approve
+            [8] approver_group_ids: list[str] | None — group UUIDs whose members can approve
 
         """
         name = resolved_parameters.get("name") or f"Approval for {node.id}"
@@ -1058,6 +1060,23 @@ class NexusWorkflow(WorkflowConvergeMixin):
         approval_timeout = resolve_decision_window(node, self._runtime_settings)
         timeout_at = (workflow.now() + timedelta(seconds=approval_timeout)).isoformat()
 
+        # Extract approver configuration (string arrays)
+        approver_users = resolved_parameters.get("approver_users")
+        approver_groups = resolved_parameters.get("approver_groups")
+
+        # Resolve approver usernames/groups to UUIDs (skip if none configured)
+        if approver_users or approver_groups:
+            approver_resolution = await workflow.execute_activity(
+                ActivityName.APPROVER_RESOLUTION,
+                args=[approver_users, approver_groups],
+                start_to_close_timeout=timedelta(seconds=DEFAULT_ACTIVITY_TIMEOUT_SECONDS),
+            )
+            approver_user_ids = approver_resolution.get("user_ids") or None
+            approver_group_ids = approver_resolution.get("group_ids") or None
+        else:
+            approver_user_ids = None
+            approver_group_ids = None
+
         return [
             self.execution_id,
             node.id,
@@ -1066,6 +1085,8 @@ class NexusWorkflow(WorkflowConvergeMixin):
             workflow_context,
             timeout_at,
             next_step_rejected,
+            approver_user_ids,
+            approver_group_ids,
         ]
 
     async def _execute_converge_node(
@@ -1375,7 +1396,7 @@ class NexusWorkflow(WorkflowConvergeMixin):
         them explicitly and adds status: "completed".
         """
         node_id = node.id
-        approval_args = self._prepare_approval_args(node, graph, resolved_parameters)
+        approval_args = await self._prepare_approval_args(node, graph, resolved_parameters)
         # Approval uses async completion: start_to_close_timeout must cover the full
         # human decision window, not just the API call to create the request.
         # The margin lets the approval service send its signal right at the deadline

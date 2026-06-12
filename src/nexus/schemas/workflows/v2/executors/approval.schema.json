@@ -9,6 +9,26 @@
       "credential_id": {
         "$ref": "../common-definitions.schema.json#/$defs/credential_id"
       },
+      "approver_users": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100,
+        "description": "List of usernames who can approve this request. Leave empty to allow any user with approval:decide permission."
+      },
+      "approver_groups": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 50,
+        "description": "List of group names whose members can approve this request. Leave empty to allow any user with approval:decide permission."
+      },
+      "prompt": {
+        "type": "string",
+        "description": "Message to display to approvers when requesting approval."
+      },
       "fallback_decision": {
         "type": "string",
         "enum": [

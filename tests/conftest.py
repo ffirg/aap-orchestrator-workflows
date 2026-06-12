@@ -855,7 +855,11 @@ async def base_client_with_provider_factory(
 
 @pytest.fixture
 def default_user_data() -> dict[str, Any]:
-    """Provide default user attributes."""
+    """Provide default user attributes.
+
+    Note: username/email are made unique per-user in user_factory to prevent
+    parallel test conflicts while preserving test expectations for username="testuser".
+    """
     from nexus.auth.passwords import hash_password
 
     return {
@@ -875,7 +879,17 @@ async def user_factory(
 
     async def _create_user(**overrides: object) -> "User":
         group_names: list[str] | None = overrides.pop("group_names", None)  # type: ignore[assignment]
-        user_data = {**default_user_data, **overrides}
+        # Generate fresh UUID suffix per user to ensure uniqueness when creating multiple users in one test
+        if "username" not in overrides and "email" not in overrides:
+            unique_suffix = str(uuid4())[:8]
+            user_data = {
+                **default_user_data,
+                "username": f"testuser-{unique_suffix}",
+                "email": f"testuser-{unique_suffix}@example.com",
+                **overrides,
+            }
+        else:
+            user_data = {**default_user_data, **overrides}
         user = User(**user_data)
         test_db_session.add(user)
         await test_db_session.flush()
@@ -897,8 +911,12 @@ async def user_factory(
 
 @pytest_asyncio.fixture
 async def test_user(user_factory: Callable[..., Awaitable["User"]]) -> "User":
-    """Create test user with default attributes."""
-    return await user_factory()
+    """Create test user with default attributes.
+
+    Explicitly sets username='testuser' to maintain backward compatibility
+    with tests that expect this exact username (e.g., integration tests).
+    """
+    return await user_factory(username="testuser", email="testuser@example.com")
 
 
 @pytest_asyncio.fixture

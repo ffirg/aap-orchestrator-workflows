@@ -50,6 +50,8 @@ __all__ = (
     "ApprovalRequestRead",
     "ApprovalRequestReadLabels",
     "ApprovalRequestStatus",
+    "ApproverGroupSummary",
+    "ApproverUserSummary",
     "AuthProviderInfo",
     "AuthProvidersResponse",
     "AuthType",

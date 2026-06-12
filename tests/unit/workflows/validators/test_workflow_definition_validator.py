@@ -334,3 +334,90 @@ class TestSchemaVersionVariants:
         definition: dict[str, Any] = {"schema_version": 2, "triggers": [], "nodes": [], "edges": []}
         with pytest.raises(SafeValueError, match="Unsupported schema_version"):
             validator.validate_workflow_definition(definition)
+
+
+class TestCollectValidationIssues:
+    """collect_validation_issues() returns all issues instead of raising on the first."""
+
+    def test_valid_definition_returns_empty(self, validator: WorkflowValidator) -> None:
+        result = validator.collect_validation_issues(_valid_definition())
+        assert result.valid is True
+        assert result.errors == []
+        assert result.warnings == []
+
+    def test_invalid_schema_version_returns_error(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {"schema_version": "1.0.0", "triggers": [], "nodes": [], "edges": []}
+        result = validator.collect_validation_issues(definition)
+        assert result.valid is False
+        assert len(result.errors) == 1
+        assert "schema_version" in result.errors[0].message.lower()
+
+    def test_missing_multiple_fields_collects_all(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {"schema_version": "2.0.0"}
+        result = validator.collect_validation_issues(definition)
+        assert result.valid is False
+        messages = [i.message for i in result.errors]
+        assert any("triggers" in m for m in messages)
+        assert any("nodes" in m for m in messages)
+        assert any("edges" in m for m in messages)
+
+    def test_edge_reference_errors_include_node_id(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [{"id": "n1", "type": "script", "parameters": {"language": "python", "code": "1"}}],
+            "edges": [{"from": "t1", "to": "ghost"}],
+        }
+        result = validator.collect_validation_issues(definition)
+        assert result.valid is False
+        edge_errors = [i for i in result.errors if i.node_id == "ghost"]
+        assert len(edge_errors) == 1
+
+    def test_cycle_detected_as_error(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "cycle",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {"id": "a", "type": "script", "parameters": {"language": "python", "code": "1"}},
+                {"id": "b", "type": "script", "parameters": {"language": "python", "code": "2"}},
+            ],
+            "edges": [
+                {"from": "t1", "to": "a"},
+                {"from": "a", "to": "b"},
+                {"from": "b", "to": "a"},
+            ],
+        }
+        result = validator.collect_validation_issues(definition)
+        assert result.valid is False
+        cycle_errors = [i for i in result.errors if "cycle" in i.message.lower()]
+        assert len(cycle_errors) == 1
+
+    def test_orphaned_node_reported_as_warning(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "orphan",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [
+                {"id": "n1", "type": "script", "parameters": {"language": "python", "code": "1"}},
+                {"id": "orphan", "type": "script", "parameters": {"language": "python", "code": "2"}},
+            ],
+            "edges": [{"from": "t1", "to": "n1"}],
+        }
+        result = validator.collect_validation_issues(definition)
+        assert result.valid is True
+        assert len(result.warnings) == 1
+        assert result.warnings[0].node_id == "orphan"
+
+    def test_schema_validation_errors_collected(self, validator: WorkflowValidator) -> None:
+        definition: dict[str, Any] = {
+            "schema_version": "2.0.0",
+            "name": "test",
+            "triggers": [{"id": "t1", "type": "manual_trigger", "parameters": {}}],
+            "nodes": [{"id": "n1", "type": "totally_fake_type", "parameters": {}}],
+            "edges": [{"from": "t1", "to": "n1"}],
+        }
+        result = validator.collect_validation_issues(definition)
+        assert result.valid is False
+        assert len(result.errors) == 1

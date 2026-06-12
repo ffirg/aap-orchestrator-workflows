@@ -16,6 +16,7 @@ from referencing.jsonschema import DRAFT202012
 
 from nexus.core.exceptions import SafeValueError
 from nexus.schemas import SCHEMA_DIR
+from nexus.workflows.models.workflow_validation_result import ValidationIssue, WorkflowValidationResult
 from nexus.workflows.workflow_engine.graph_backend import InMemoryGraphBackend
 
 _SCHEMA_DIR = SCHEMA_DIR / "workflows" / "v2"
@@ -47,6 +48,65 @@ def _get_validator() -> jsonschema.Draft202012Validator:
         ]
     )
     return jsonschema.Draft202012Validator(main_schema, registry=registry)
+
+
+def _extract_node_ids(workflow_definition: dict[str, Any]) -> set[str]:
+    node_ids: set[str] = set()
+    for item in (*workflow_definition.get("triggers", []), *workflow_definition.get("nodes", [])):
+        nid = item.get("id")
+        if nid is not None:
+            node_ids.add(nid)
+    return node_ids
+
+
+def _check_edge_references(workflow_definition: dict[str, Any], node_ids: set[str]) -> list[ValidationIssue]:
+    issues: list[ValidationIssue] = []
+    for edge in workflow_definition.get("edges", []):
+        src, dst = edge["from"], edge["to"]
+        if src not in node_ids:
+            issues.append(ValidationIssue(message=f"Edge references non-existent node '{src}'", node_id=src))
+        if dst not in node_ids:
+            issues.append(ValidationIssue(message=f"Edge references non-existent node '{dst}'", node_id=dst))
+    return issues
+
+
+def _build_graph_and_find_connected(
+    workflow_definition: dict[str, Any],
+) -> set[str]:
+    connected: set[str] = set()
+    for edge in workflow_definition.get("edges", []):
+        if edge.get("to_port") not in _FEEDBACK_PORTS:
+            connected.add(edge["from"])
+            connected.add(edge["to"])
+    return connected
+
+
+def _check_cycles(workflow_definition: dict[str, Any], node_ids: set[str]) -> list[ValidationIssue]:
+    backend = InMemoryGraphBackend()
+    for nid in node_ids:
+        backend.add_node(nid, {})
+    for edge in workflow_definition.get("edges", []):
+        if edge.get("to_port") not in _FEEDBACK_PORTS:
+            backend.add_edge(edge["from"], edge["to"])
+    cycles = backend.find_cycles()
+    if cycles:
+        cycle_desc = " -> ".join([*cycles[0], cycles[0][0]])
+        return [ValidationIssue(message=f"Workflow definition contains a cycle: {cycle_desc}")]
+    return []
+
+
+def _check_orphaned_nodes(
+    workflow_definition: dict[str, Any], node_ids: set[str], connected_nodes: set[str]
+) -> list[ValidationIssue]:
+    trigger_ids = {t.get("id") for t in workflow_definition.get("triggers", []) if t.get("id")}
+    return [
+        ValidationIssue(
+            message=f"Node '{nid}' has no incoming or outgoing edges",
+            node_id=nid,
+        )
+        for nid in node_ids - trigger_ids
+        if nid not in connected_nodes
+    ]
 
 
 class WorkflowValidator:
@@ -138,32 +198,85 @@ class WorkflowValidator:
         msg = f"Workflow definition schema validation failed: {'; '.join(details)}"
         raise SafeValueError(msg)
 
+    def collect_validation_issues(self, workflow_definition: dict[str, Any]) -> WorkflowValidationResult:
+        """Run all validation checks and collect issues instead of raising.
+
+        Unlike validate_workflow_definition(), this method does not raise on the
+        first error. It runs every applicable validator and returns a structured
+        result with errors and warnings separated.
+
+        Args:
+            workflow_definition: Workflow definition dictionary to validate
+
+        Returns:
+            WorkflowValidationResult with errors, warnings, and validity flag
+
+        """
+        errors: list[ValidationIssue] = []
+
+        schema_version = workflow_definition.get("schema_version")
+        if schema_version != "2.0.0":
+            errors.append(
+                ValidationIssue(
+                    message=(
+                        f"Unsupported schema_version: {schema_version}. "
+                        "Only V2 workflows (schema_version=2.0.0) are supported."
+                    ),
+                )
+            )
+            return WorkflowValidationResult(valid=False, errors=errors)
+
+        errors.extend(
+            ValidationIssue(message=f"V2 workflow must have '{field}' field")
+            for field in ("triggers", "nodes", "edges")
+            if field not in workflow_definition
+        )
+
+        if errors:
+            return WorkflowValidationResult(valid=False, errors=errors)
+
+        for error in _get_validator().iter_errors(workflow_definition):
+            path = ".".join(str(p) for p in error.absolute_path)
+            errors.append(
+                ValidationIssue(
+                    message=f"{path}: {error.message}" if path else error.message,
+                )
+            )
+
+        if errors:
+            return WorkflowValidationResult(valid=False, errors=errors)
+
+        graph_errors, warnings = self._collect_graph_issues(workflow_definition)
+        errors.extend(graph_errors)
+
+        return WorkflowValidationResult(valid=len(errors) == 0, errors=errors, warnings=warnings)
+
+    def _collect_graph_issues(
+        self, workflow_definition: dict[str, Any]
+    ) -> tuple[list[ValidationIssue], list[ValidationIssue]]:
+        """Collect graph structure validation issues without raising.
+
+        Returns:
+            Tuple of (errors, warnings)
+
+        """
+        node_ids = _extract_node_ids(workflow_definition)
+        edge_issues = _check_edge_references(workflow_definition, node_ids)
+        if edge_issues:
+            return edge_issues, []
+
+        connected_nodes = _build_graph_and_find_connected(workflow_definition)
+        errors = _check_cycles(workflow_definition, node_ids)
+        warnings = _check_orphaned_nodes(workflow_definition, node_ids, connected_nodes)
+        return errors, warnings
+
     def _validate_graph_structure(self, workflow_definition: dict[str, Any]) -> None:
-        node_ids: set[str] = set()
-        for item in (*workflow_definition.get("triggers", []), *workflow_definition.get("nodes", [])):
-            nid = item.get("id")
-            if nid is not None:
-                node_ids.add(nid)
+        node_ids = _extract_node_ids(workflow_definition)
 
-        for edge in workflow_definition.get("edges", []):
-            src, dst = edge["from"], edge["to"]
-            if src not in node_ids:
-                msg = f"Edge references non-existent node '{src}'"
-                raise SafeValueError(msg)
-            if dst not in node_ids:
-                msg = f"Edge references non-existent node '{dst}'"
-                raise SafeValueError(msg)
+        edge_issues = _check_edge_references(workflow_definition, node_ids)
+        if edge_issues:
+            raise SafeValueError(edge_issues[0].message)
 
-        backend = InMemoryGraphBackend()
-        for nid in node_ids:
-            backend.add_node(nid, {})
-        for edge in workflow_definition.get("edges", []):
-            if edge.get("to_port") in _FEEDBACK_PORTS:
-                continue
-            backend.add_edge(edge["from"], edge["to"])
-
-        cycles = backend.find_cycles()
-        if cycles:
-            cycle_desc = " -> ".join([*cycles[0], cycles[0][0]])
-            msg = f"Workflow definition contains a cycle: {cycle_desc}"
-            raise SafeValueError(msg)
+        cycle_issues = _check_cycles(workflow_definition, node_ids)
+        if cycle_issues:
+            raise SafeValueError(cycle_issues[0].message)

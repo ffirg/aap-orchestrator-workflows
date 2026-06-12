@@ -82,6 +82,7 @@ class NexusWorkflow(WorkflowConvergeMixin):
         request_id: str | None = None,
         pre_resolved_outputs: dict[str, dict[str, Any]] | None = None,
         stop_after_nodes: list[str] | None = None,
+        workflow_metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Execute a v2 workflow with concurrent execution and convergence support.
 
@@ -97,6 +98,7 @@ class NexusWorkflow(WorkflowConvergeMixin):
             request_id: Optional X-Request-Id (UUID) from the originating HTTP request
             pre_resolved_outputs: Optional dict mapping node IDs to pre-computed outputs for single-node testing
             stop_after_nodes: Optional list of node IDs to stop scheduling successors after execution
+            workflow_metadata: Optional dict of workflow/execution metadata for expression resolution
 
         Returns:
             Workflow execution result matching WorkflowResultResponse schema.
@@ -112,6 +114,7 @@ class NexusWorkflow(WorkflowConvergeMixin):
             request_id=request_id,
             pre_resolved_outputs=pre_resolved_outputs,
             stop_after_nodes=stop_after_nodes,
+            workflow_metadata=workflow_metadata,
         )
         self._runtime_settings = cast(
             "dict[str, Any]",
@@ -136,11 +139,16 @@ class NexusWorkflow(WorkflowConvergeMixin):
         request_id: str | None = None,
         pre_resolved_outputs: dict[str, dict[str, Any]] | None = None,
         stop_after_nodes: list[str] | None = None,
+        workflow_metadata: dict[str, Any] | None = None,
     ) -> None:
         """Initialize all workflow state for a new execution."""
         self.execution_id = execution_id
         self.request_id = request_id
         self.resolver = NamespaceResolver()
+
+        if workflow_metadata:
+            for ns_key, ns_data in workflow_metadata.items():
+                self.resolver.set_namespace(ns_key, ns_data)
         self.node_inputs: dict[str, dict[str, Any]] = {}
         self.node_control_data: dict[str, dict[str, Any]] = {}
         self.skipped_nodes: set[str] = set()
@@ -1009,9 +1017,12 @@ class NexusWorkflow(WorkflowConvergeMixin):
         previous_step = self._get_previous_step_context(node.id, graph)
 
         # Build workflow context
+        wf_ctx = (
+            self.resolver.get_namespace("workflow_context") if self.resolver.has_namespace("workflow_context") else {}
+        )
+        execution_ns = wf_ctx.get("execution", {}) if isinstance(wf_ctx, dict) else {}
         workflow_context = {
-            # TODO(AAP-71408): Replace with actual workflow_version_id once threaded through run()  # noqa: TD003
-            "workflow_version_id": "00000000-0000-0000-0000-000000000000",
+            "workflow_version_id": execution_ns.get("workflow_version_id", "unknown"),
             "workflow_name": graph.metadata.get("name") or "Unknown",
             "inputs": self.resolver.namespaces.get("trigger", {}),
             "previous_step": previous_step,
@@ -1239,6 +1250,16 @@ class NexusWorkflow(WorkflowConvergeMixin):
 
         node_id = node.id
         node_type = node.type
+
+        # Refresh workflow_context.now and workflow_context.today so each node
+        # sees the current wall-clock time, not the execution start time.
+        # Uses workflow.now() which is Temporal-safe (deterministic on replay).
+        if self.resolver.has_namespace("workflow_context"):
+            wf_ctx = self.resolver.get_namespace("workflow_context")
+            if isinstance(wf_ctx, dict):
+                current_time = workflow.now()
+                wf_ctx["now"] = current_time.isoformat()
+                wf_ctx["today"] = current_time.strftime("%Y-%m-%d")
 
         # Special handling for condition nodes (Tier 2)
         if node_type == NodeType.CONDITION:

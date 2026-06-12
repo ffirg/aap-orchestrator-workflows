@@ -11,8 +11,15 @@ Tests cover:
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
-from nexus.workflows.workflow_engine.graph import ActivityNode, WorkflowGraph
+from nexus.workflows.workflow_engine.graph import ActivityNode, WorkflowGraph, _parse_node_settings
+from nexus.workflows.workflow_engine.models.workflow_definition import (
+    NodeSettingsBase,
+    NodeSettingsCof,
+    NodeSettingsFull,
+    NodeSettingsNoRetry,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -105,6 +112,48 @@ class TestActivityNodeFromDict:
     def test_missing_type_raises(self) -> None:
         with pytest.raises(KeyError):
             ActivityNode.from_dict({"id": "n1"})
+
+
+class TestParseNodeSettings:
+    """Tests for _parse_node_settings per-node-type dispatch."""
+
+    def test_http_request_gets_full(self) -> None:
+        settings = _parse_node_settings("http_request", {"timeout": 30, "retry_policy": {"max_retries": 5}})
+        assert isinstance(settings, NodeSettingsFull)
+        assert settings.timeout == 30
+        assert settings.retry_policy is not None
+        assert settings.retry_policy.max_retries == 5
+
+    def test_script_gets_no_retry(self) -> None:
+        settings = _parse_node_settings("script", {"timeout": 60})
+        assert isinstance(settings, NodeSettingsNoRetry)
+        assert settings.timeout == 60
+
+    def test_script_rejects_retry_policy(self) -> None:
+        with pytest.raises(ValidationError):
+            _parse_node_settings("script", {"retry_policy": {"max_retries": 3}})
+
+    def test_converge_gets_cof(self) -> None:
+        settings = _parse_node_settings("converge", {"continue_on_failure": True})
+        assert isinstance(settings, NodeSettingsCof)
+        assert settings.continue_on_failure is True
+
+    def test_converge_rejects_timeout(self) -> None:
+        with pytest.raises(ValidationError):
+            _parse_node_settings("converge", {"timeout": 30})
+
+    def test_condition_gets_base(self) -> None:
+        settings = _parse_node_settings("condition", None)
+        assert isinstance(settings, NodeSettingsBase)
+
+    def test_unknown_type_gets_base(self) -> None:
+        settings = _parse_node_settings("unknown_future_type", None)
+        assert isinstance(settings, NodeSettingsBase)
+
+    def test_none_raw_returns_default(self) -> None:
+        settings = _parse_node_settings("http_request", None)
+        assert isinstance(settings, NodeSettingsFull)
+        assert settings.retry_policy is None
 
 
 class TestActivityNodeToDict:

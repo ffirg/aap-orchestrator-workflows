@@ -516,6 +516,58 @@ class TestAAPJobTemplateTimeout:
             assert result["output"]["job_id"] == 123
 
 
+class TestAAPJobTemplatePollResilience:
+    """Test transient poll error resilience and timeout messages."""
+
+    @pytest.mark.asyncio
+    @patch("temporalio.activity.is_cancelled", return_value=False)
+    @patch("temporalio.activity.heartbeat")
+    async def test_poll_failure_timeout_message(
+        self,
+        mock_heartbeat: object,
+        mock_is_cancelled: object,
+        override_settings: Callable[..., AbstractContextManager[object]],
+        aap_settings_overrides: dict[str, object],
+    ) -> None:
+        """Test timeout message when poll errors consume the entire timeout window."""
+        launch_response = create_http_response(200, {"id": 123, "url": "/api/v2/jobs/123/"})
+
+        # time.time() is called multiple times per loop iteration.
+        # First call is in the activity (start_time), rest are in poll loop.
+        # After a few polls with transient errors, jump past timeout.
+        start_time = 1000.0
+        call_count = {"n": 0}
+
+        def mock_time() -> float:
+            call_count["n"] += 1
+            # First 6 calls: within timeout window (polls see transient errors)
+            if call_count["n"] <= 6:
+                return start_time + call_count["n"]
+            # After that: past timeout
+            return start_time + 20
+
+        # Every poll returns 503
+        poll_error = httpx.HTTPStatusError(
+            "503 Service Unavailable",
+            request=httpx.Request("GET", "http://test"),
+            response=httpx.Response(503),
+        )
+
+        with (
+            override_settings(**aap_settings_overrides),
+            patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=launch_response),
+            patch("httpx.AsyncClient.get", new_callable=AsyncMock, side_effect=poll_error),
+            patch("time.time", side_effect=mock_time),
+        ):
+            activity_config = build_activity_config(job_template_id=42)
+            activity_config[constants.ENGINE_TIMEOUT_SECONDS_KEY] = 10
+
+            with pytest.raises(ApplicationError) as exc_info:
+                await execute_aap_job_template_activity(activity_config, None)
+            assert "launched successfully but unable to determine completion status" in str(exc_info.value)
+            assert "10s" in str(exc_info.value)
+
+
 class TestAAPJobTemplateAuthentication:
     """Test authentication handling."""
 

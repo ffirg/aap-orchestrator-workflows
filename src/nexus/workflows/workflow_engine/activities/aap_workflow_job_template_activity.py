@@ -30,6 +30,7 @@ from .aap_common import (
     resolve_aap_auth,
     resolve_label_ids,
 )
+from .common import is_retryable_http_status
 
 logger = structlog.stdlib.get_logger(__name__)
 
@@ -188,18 +189,17 @@ def _handle_http_status_error(
     (credentials, internal paths, configuration values, etc.).
     """
     ref_info = _get_template_reference_info(config, workflow_job_template_id)
-    # SECURITY: Don't include AAP response body in user-facing message (may contain sensitive data)
     msg = f"Failed to launch workflow job template {ref_info}: HTTP {e.response.status_code}"
-    # SECURITY: Don't log sensitive fields (extra_vars may contain secrets, response body may leak config)
     safe_body_keys = [k for k in body if k not in ("extra_vars", "credentials")]
     logger.exception(
         "Workflow job template launch failed",
         workflow_job_template_id=workflow_job_template_id,
         status_code=e.response.status_code,
-        launch_body_keys=safe_body_keys,  # Log structure, not values
-        # Note: response_body intentionally omitted to prevent sensitive data leakage
+        launch_body_keys=safe_body_keys,
     )
-    raise AAPWorkflowJobExecutionError(msg, status=None) from e
+    raise AAPWorkflowJobExecutionError(
+        msg, status=None, retryable=is_retryable_http_status(e.response.status_code)
+    ) from e
 
 
 async def _launch_aap_workflow_job(
@@ -383,7 +383,10 @@ async def execute_aap_workflow_job_template_activity(
     except AAPActivityExecutionError as e:
         output = AAPWorkflowJobTemplateOutput(workflow_job_id=e.job_id, workflow_job_status=e.status)
         raise ApplicationError(
-            str(e), {"output": output.dump(output_config)}, type="AAPWorkflowJobExecutionError", non_retryable=True
+            str(e),
+            {"output": output.dump(output_config)},
+            type="AAPWorkflowJobExecutionError",
+            non_retryable=not e.retryable,
         ) from e
     except Exception as e:
         logger.exception("Unexpected error in AAP workflow job template activity", job_id=job_id)

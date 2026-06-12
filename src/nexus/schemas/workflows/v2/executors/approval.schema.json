@@ -47,17 +47,7 @@
     "additionalProperties": false
   },
   "settingSchema": {
-    "type": "object",
-    "properties": {
-      "continue_on_failure": {
-        "type": "boolean",
-        "description": "When true and the approval cannot complete for any reason (decision window expired or send failure after retries), the workflow proceeds using fallback_decision from config. Inherits from global settings when absent."
-      },
-      "retry_policy": {
-        "$ref": "../common-definitions.schema.json#/$defs/retry_policy"
-      }
-    },
-    "additionalProperties": false
+    "$ref": "../common-definitions.schema.json#/$defs/nodeSettingsNoRetry"
   },
   "resultSchema": {
     "description": "Result structure available after approval decision is made",

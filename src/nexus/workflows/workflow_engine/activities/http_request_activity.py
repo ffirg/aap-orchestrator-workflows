@@ -22,7 +22,7 @@ from nexus.workflows.workflow_engine.models.workflow_definition import (
 )
 from nexus.workflows.workflow_engine.utils.credential_scrubber import ensure_resolved_credentials_dict
 
-from .common import ActivityExecutionError
+from .common import ActivityExecutionError, is_retryable_http_status
 
 logger = structlog.stdlib.get_logger(__name__)
 
@@ -160,13 +160,6 @@ async def execute_http_request_activity(
             # Strip query params from URL to avoid leaking tokens/keys stored there
             safe_url = config.url.split("?")[0]
             msg = f"HTTP {response.status_code} {response.reason_phrase} (url={safe_url}, elapsed={elapsed:.2f}s)"
-            # 429/502/503/504 are transient; all other 4xx/5xx are non-retryable
-            retryable_codes = {
-                HTTPStatus.TOO_MANY_REQUESTS,
-                HTTPStatus.BAD_GATEWAY,
-                HTTPStatus.SERVICE_UNAVAILABLE,
-                HTTPStatus.GATEWAY_TIMEOUT,
-            }
             max_error_body_length = 4096
             try:
                 raw_body = response.text[:max_error_body_length]
@@ -183,7 +176,7 @@ async def execute_http_request_activity(
                 msg,
                 {"output": output.dump(output_config)},
                 type="HTTPError",
-                non_retryable=response.status_code not in retryable_codes,
+                non_retryable=not is_retryable_http_status(response.status_code),
             )
 
         # Try to parse JSON response

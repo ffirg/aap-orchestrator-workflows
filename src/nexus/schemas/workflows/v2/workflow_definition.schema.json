@@ -23,14 +23,17 @@
       "maxLength": 255
     },
     "description": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "description": "Human-readable description of the workflow's purpose",
       "minLength": 1,
       "maxLength": 1000
     },
     "triggers": {
       "type": "array",
-      "description": "Trigger nodes that define how the workflow is initiated. Must contain at least one trigger. Trigger nodes must be graph entry points (no incoming edges) — enforced by application-level validation.",
+      "description": "Trigger nodes that define how the workflow is initiated. Must contain at least one trigger. Trigger nodes must be graph entry points (no incoming edges) \u2014 enforced by application-level validation.",
       "minItems": 1,
       "items": {
         "$ref": "#/$defs/trigger_node"
@@ -113,16 +116,23 @@
         },
         "settings": {
           "$ref": "common-definitions.schema.json#/$defs/nodeSettings",
-          "description": "Engine-level execution settings (timeout, retry policy, continue-on-failure). Optional — defaults to all-default values when omitted. Not all settings apply to all node types."
+          "description": "Engine-level execution settings (timeout, retry policy, continue-on-failure). Optional \u2014 defaults to all-default values when omitted. Not all settings apply to all node types."
         },
         "position": {
           "type": "object",
           "description": "Optional UI position hint for this node. Ignored by the workflow engine.",
           "properties": {
-            "x": { "type": "number" },
-            "y": { "type": "number" }
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
           },
-          "required": ["x", "y"],
+          "required": [
+            "x",
+            "y"
+          ],
           "additionalProperties": false
         }
       }
@@ -196,6 +206,9 @@
                 },
                 "parameters": {
                   "$ref": "executors/aap_job_template.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsFull"
                 }
               }
             }
@@ -213,6 +226,9 @@
                 },
                 "parameters": {
                   "$ref": "executors/aap_workflow_job_template.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsFull"
                 }
               }
             }
@@ -230,6 +246,9 @@
                 },
                 "parameters": {
                   "$ref": "executors/http_request.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsFull"
                 }
               }
             }
@@ -247,6 +266,9 @@
                 },
                 "parameters": {
                   "$ref": "executors/agentic.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsNoRetry"
                 }
               }
             }
@@ -265,6 +287,9 @@
                 },
                 "parameters": {
                   "$ref": "executors/script.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsNoRetry"
                 }
               }
             }
@@ -282,6 +307,9 @@
                 },
                 "parameters": {
                   "$ref": "executors/approval.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsNoRetry"
                 }
               }
             }
@@ -316,6 +344,9 @@
                 },
                 "parameters": {
                   "$ref": "control-nodes/loop.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsCof"
                 }
               }
             }
@@ -333,6 +364,9 @@
                 },
                 "parameters": {
                   "$ref": "control-nodes/converge.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsCof"
                 }
               }
             }
@@ -367,6 +401,9 @@
                 },
                 "parameters": {
                   "$ref": "control-nodes/wait.schema.json#/parameterSchema"
+                },
+                "settings": {
+                  "$ref": "common-definitions.schema.json#/$defs/nodeSettingsCof"
                 }
               }
             }

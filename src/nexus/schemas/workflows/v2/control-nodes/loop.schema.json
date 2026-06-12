@@ -69,14 +69,7 @@
     ]
   },
   "settingSchema": {
-    "type": "object",
-    "properties": {
-      "continue_on_failure": {
-        "type": "boolean",
-        "description": "When true, downstream nodes continue executing even if this node fails. Inherits from global settings when absent."
-      }
-    },
-    "additionalProperties": false
+    "$ref": "../common-definitions.schema.json#/$defs/nodeSettingsCof"
   },
   "resultSchema": {
     "description": "Result structure available in result namespace (discriminated union)",

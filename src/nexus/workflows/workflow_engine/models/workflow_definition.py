@@ -183,7 +183,10 @@ class AuthenticationType(str, Enum):
 
 
 class RetryPolicyConfig(BaseModel):
-    """Retry policy for a node. Only applies to executor and approval nodes.
+    """Retry policy for a node.
+
+    Only applies to nodes whose settings class is NodeSettingsFull
+    (http_request, aap_job_template, aap_workflow_job_template).
 
     All fields default to None — the engine merges with global catalog values
     (workflow_engine.retry_*) for any unset field. Set max_retries=0 to
@@ -198,11 +201,27 @@ class RetryPolicyConfig(BaseModel):
     )
 
 
-class NodeSettings(BaseModel):
-    """Engine-level settings that apply to any node type."""
+class NodeSettingsBase(BaseModel):
+    """Base node settings — no user-configurable fields."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class NodeSettingsCof(NodeSettingsBase):
+    """Settings with continue_on_failure only (converge, loop, wait)."""
 
     continue_on_failure: bool | None = None
+
+
+class NodeSettingsNoRetry(NodeSettingsCof):
+    """Settings with continue_on_failure + timeout (script, agentic, approval)."""
+
     timeout: int | None = Field(default=None, ge=1)
+
+
+class NodeSettingsFull(NodeSettingsNoRetry):
+    """Full settings with retry_policy (http_request, aap_job_template, aap_workflow_job_template)."""
+
     retry_policy: RetryPolicyConfig | None = None
 
 

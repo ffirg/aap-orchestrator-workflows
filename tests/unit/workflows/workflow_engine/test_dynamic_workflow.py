@@ -337,11 +337,11 @@ class TestFanInConverge:
         assert "converge_node" in pending
 
     def test_handle_converge_wait_starts_timeout_handler(self) -> None:
-        """A converge node with a timeout setting should start a background handler."""
+        """A converge node with a wait_duration config should start a background handler."""
         wf = _make_workflow()
         graph = _build_fanin_graph()
         converge_node = graph.get_node("converge_node")
-        converge_node.settings.timeout = 10
+        converge_node.parameters["wait_duration"] = 10
 
         with patch("nexus.workflows.workflow_engine.dynamic_workflow.asyncio.create_task") as mock_create_task:
             mock_create_task.return_value = MagicMock()
@@ -355,7 +355,7 @@ class TestFanInConverge:
         wf = _make_workflow()
         graph = _build_fanin_graph()
         converge_node = graph.get_node("converge_node")
-        converge_node.settings.timeout = 10
+        converge_node.parameters["wait_duration"] = 10
 
         with patch("nexus.workflows.workflow_engine.dynamic_workflow.asyncio.create_task") as mock_create_task:
             mock_task = MagicMock()

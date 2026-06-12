@@ -13,18 +13,11 @@ from temporalio.exceptions import ApplicationError
 
 from nexus.workflows.workflow_engine.constants import DEFAULT_ACTIVITY_TIMEOUT_SECONDS
 from nexus.workflows.workflow_engine.graph import ActivityNode
-from nexus.workflows.workflow_engine.models.workflow_definition import NodeType
-
-# Node types that never retry — control flow nodes and wait have no meaningful
-# retry semantics. Approval and executor nodes are retry-eligible.
-_NO_RETRY_NODE_TYPES: frozenset[str] = frozenset(
-    {
-        NodeType.CONDITION,
-        NodeType.SWITCH,
-        NodeType.LOOP,
-        NodeType.CONVERGE,
-        NodeType.WAIT,
-    }
+from nexus.workflows.workflow_engine.models.workflow_definition import (
+    NodeSettingsCof,
+    NodeSettingsFull,
+    NodeSettingsNoRetry,
+    NodeType,
 )
 
 # Maps executor node type to its catalog setting key for timeout.
@@ -99,7 +92,7 @@ def resolve_timeout(node: ActivityNode, runtime_settings: dict[str, Any]) -> int
 
     Resolution: node.settings.timeout → catalog global → DEFAULT_ACTIVITY_TIMEOUT_SECONDS.
     """
-    if node.settings.timeout is not None:
+    if isinstance(node.settings, NodeSettingsNoRetry) and node.settings.timeout is not None:
         return node.settings.timeout
     return get_default_timeout(node.type, runtime_settings)
 
@@ -109,7 +102,7 @@ def resolve_continue_on_failure(node: ActivityNode, runtime_settings: dict[str, 
 
     Resolution: node.settings.continue_on_failure → global catalog default → False.
     """
-    if node.settings.continue_on_failure is not None:
+    if isinstance(node.settings, NodeSettingsCof) and node.settings.continue_on_failure is not None:
         return node.settings.continue_on_failure
     return bool(runtime_settings.get("workflow_engine.continue_on_failure", False))
 
@@ -123,7 +116,7 @@ def resolve_retry_policy(
     Returns None for node types that should never retry.
     Resolution: node.settings.retry_policy fields → global catalog defaults → None.
     """
-    if node.type in _NO_RETRY_NODE_TYPES:
+    if not isinstance(node.settings, NodeSettingsFull):
         return None
 
     cfg = node.settings.retry_policy

@@ -33,7 +33,7 @@ from nexus.workflows.workflow_engine.models.workflow_definition import (
     ActivityName,
     DoWhileLoopState,
     ForEachLoopState,
-    NodeSettings,
+    NodeSettingsNoRetry,
     NodeType,
 )
 from nexus.workflows.workflow_engine.node_settings_resolver import get_default_timeout
@@ -652,7 +652,7 @@ class TestPerNodeTimeout:
             node_id="node_custom",
             node_type="script",
             parameters={"script": "echo hello"},
-            settings=NodeSettings(timeout=60),
+            settings=NodeSettingsNoRetry(timeout=60),
         )
         graph = _build_chain_graph()
 

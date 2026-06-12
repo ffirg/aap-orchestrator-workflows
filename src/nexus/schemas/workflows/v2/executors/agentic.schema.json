@@ -113,7 +113,7 @@
     "additionalProperties": true
   },
   "settingSchema": {
-    "$ref": "../common-definitions.schema.json#/$defs/executorSettings"
+    "$ref": "../common-definitions.schema.json#/$defs/nodeSettingsNoRetry"
   },
   "resultSchema": {
     "description": "Result structure available after agent execution",

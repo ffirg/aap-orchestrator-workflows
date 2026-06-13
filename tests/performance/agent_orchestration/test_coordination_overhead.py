@@ -99,6 +99,7 @@ class TestCoordinationOverhead:
             nexus_api.internal_metrics,
             "agent_routing_ms",
             limit=COORDINATION_INVOCATION_COUNT + 10,
+            timeout=STABILIZATION_TIMEOUT,
         )
         routing_values = [
             r.get("value", 0) for r in records.get("records", []) if isinstance(r.get("value"), (int, float))

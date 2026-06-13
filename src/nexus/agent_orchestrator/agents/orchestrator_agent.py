@@ -343,6 +343,8 @@ class OrchestratorAgent:
         routed_state["current_agent"] = target_agent
 
         duration_ms = (time.perf_counter() - start) * 1000
+        routed_state["routing_duration_ms"] = duration_ms
+
         recorder = get_metrics_recorder()
         recorder.record(
             MetricType.AGENT_ROUTING_DURATION,

@@ -562,7 +562,15 @@ class OrchestrationService:
                 llm_token_usage_log = final_state.get("llm_token_usage_log", [])
                 if llm_token_usage_log:
                     enhanced_result["llm_token_usage_log"] = llm_token_usage_log
-                return self._enhance_result_with_streaming_metadata(enhanced_result, stream_id)
+                result = self._enhance_result_with_streaming_metadata(enhanced_result, stream_id)
+                # Persist orchestrator timing so the API server's completion
+                # poller can emit agent metrics (the Temporal worker and the
+                # API server have separate in-memory MetricsRecorder instances).
+                routing_ms = final_state.get("routing_duration_ms")
+                if routing_ms is not None:
+                    result.setdefault("response_metadata", {})["routing_duration_ms"] = routing_ms
+                    result["response_metadata"]["routed_to_agent"] = final_state.get("current_agent", "unknown")
+                return result
 
         # Fallback: Build placeholder response if no final state available
         return self._build_fallback_response(invocation_id, stream_id)

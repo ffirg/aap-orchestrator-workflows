@@ -143,6 +143,51 @@ pre-commit run --all
 
 The pre-commit configuration file is located at `.pre-commit-config.yaml` in the repository.
 
+### OpenAPI Spec Changes
+
+**If your PR modifies `src/nexus/schemas/openapi.yaml`**, two automated checks apply:
+
+#### Local Validation (Before Pushing)
+
+Pre-commit runs OpenAPI checks automatically when `openapi.yaml` changes. You can also run them manually:
+
+```bash
+# Check for breaking changes against main branch
+make check-openapi-breaking
+
+# Or run the script directly with custom options
+./scripts/openapi/check-breaking-changes.py --base main --head HEAD --format text
+```
+
+This helps you catch issues before pushing to GitHub and speeds up your development workflow.
+
+#### 1. Companion UI PR Check (AAP-77399)
+
+You must either:
+
+1. **Create a companion UI PR** that regenerates TypeScript contracts:
+   - Link it in your backend PR description: `automation-nexus/nexus-ui#<number>`
+   - The UI PR should update `nexus-backend.json` and run `npm run gen`
+   - See [OpenAPI Companion PR Workflow](docs/openapi-companion-pr.md) for details
+
+2. **OR justify why no UI PR is needed** (for spec-only changes with no type impact):
+   - Add to PR description: `no-ui-pr: <detailed justification>`
+   - Example: `no-ui-pr: description-only change, no type impact — verified via contract regen`
+
+CI posts an informational PR comment when the spec changes.
+
+#### 2. Breaking Changes Check (AAP-77358)
+
+The pre-commit hook (enforced in CI) compares your spec against `main` to detect breaking changes (removed fields, type changes, deleted endpoints).
+
+**If breaking changes are detected**, you must acknowledge them in the PR description:
+
+- Add to PR description: `breaking-change-ack: <detailed justification>`
+- Minimum 20 characters explaining why necessary, migration path, and how UI is updated
+- Example: `breaking-change-ack: Removing deprecated created_by_id field in favor of created_by object. UI PR #456 updates all references. Migration guide added to API docs.`
+
+**This check blocks merge** until breaking changes are acknowledged. See [OpenAPI Breaking Changes](docs/openapi-breaking-changes.md) for details.
+
 ### Submitting a Pull Request
 
 1. Push your branch to your fork:
@@ -159,6 +204,8 @@ The pre-commit configuration file is located at `.pre-commit-config.yaml` in the
    - Testing instructions
 
 4. **Link related issues** - Reference any related issues in your pull request
+
+5. **For OpenAPI changes** - See [OpenAPI Spec Changes](#openapi-spec-changes) above
 
 ## CI Commands for Maintainers
 

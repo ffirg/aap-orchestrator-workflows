@@ -80,6 +80,14 @@ repos:
         pass_filenames: false
         always_run: true
 
+      - id: check-openapi-breaking
+        name: check openapi breaking changes against main
+        entry: make
+        args: [check-openapi-breaking-pre-commit]
+        language: system
+        pass_filenames: false
+        files: ^src/nexus/schemas/openapi\.yaml$
+
       - id: generate-api-client
         name: generate python api client from openapi spec
         entry: make

@@ -26,6 +26,32 @@ Fixes #(issue number)
 Closes #(issue number)
 Related to #(issue number)
 
+## OpenAPI Changes (if applicable)
+
+<!-- If this PR modifies src/nexus/schemas/openapi.yaml, you must address both checks below -->
+
+**Tip:** Run `make check-openapi-breaking` locally to check for breaking changes before pushing!
+
+### Companion UI PR (AAP-77399)
+
+**Option 1 - Companion UI PR:**
+- Companion UI PR: automation-nexus/nexus-ui#(number)
+
+**Option 2 - No UI PR needed (spec-only change):**
+- no-ui-pr: (detailed justification — e.g., "description-only change, no type impact — verified via contract regen")
+
+### Breaking Changes Acknowledgment (AAP-77358)
+
+<!-- If CI detects breaking changes, you MUST acknowledge them to allow merge -->
+
+**If this PR introduces breaking changes:**
+- breaking-change-ack: (detailed justification — minimum 20 chars — explaining why necessary, migration path, and how UI is updated)
+
+**Example:**
+- breaking-change-ack: Removing deprecated `created_by_id` field in favor of `created_by` object. UI PR #456 updates all references. Migration guide added to API docs.
+
+<!-- See docs/openapi-companion-pr.md and docs/openapi-breaking-changes.md for details -->
+
 ## Testing
 
 - [ ] I have run `make test` and all tests pass

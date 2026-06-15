@@ -199,14 +199,17 @@ define _e2e-run
 	./tools/scripts/e2e-run.sh $(1)
 endef
 
+# Default to empty so it runs all tests if not provided
+E2E_TARGET ?=
+
 .PHONY: test-e2e
 test-e2e: check-deps ## Run all E2E tests (starts full stack)
 ifndef APP_BASE_URL
-	$(call _e2e-run,tests/e2e/ -v)
+	$(call _e2e-run,tests/e2e/$(E2E_TARGET) -v)
 else
 	@echo "🧪 Running end to end tests..."
 	SEGMENT_SERVER_URL=$${SEGMENT_SERVER_URL:-http://localhost:$(SEGMENT_SERVER_PORT)} \
-	uv run pytest tests/e2e/ -v
+	uv run pytest tests/e2e/$(E2E_TARGET) -v
 endif
 
 .PHONY: test-e2e-telemetry

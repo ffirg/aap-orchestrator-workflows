@@ -473,6 +473,14 @@ class NexusWorkflow(WorkflowConvergeMixin):
             if self._should_skip_successor(successor, completed_node_id, is_loop_iterate, pending_tasks, graph):
                 continue
 
+            # Disabled nodes are skipped but their successors still execute
+            if getattr(successor.settings, "disabled", None):
+                self.skipped_nodes.add(successor.id)
+                self.resolver.set_namespace(successor.id, {})
+                workflow.logger.info(f"Node {successor.id} is disabled — skipping, scheduling its successors")
+                await self._schedule_successors(successor.id, graph, pending_tasks)
+                continue
+
             # All dependencies met — schedule execution
             workflow.logger.info(f"Scheduling node: {successor.id} (type: {successor.type})")
             task = asyncio.create_task(self._execute_node(node=successor, graph=graph))

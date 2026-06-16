@@ -1195,13 +1195,57 @@ def perf_test_mode_enabled(
 def llm_credential_id(
     nexus_api: NexusApiRegistry,
     perf_test_mode_enabled: None,
-) -> str | None:
-    """Discover the LLM Provider credential ID on the deployment.
+) -> Iterator[str | None]:
+    """Discover or create an LLM Provider credential on the deployment.
 
-    Returns the credential UUID string, or None if no LLM credential
-    is found.
+    First tries to find an existing enabled LLM credential. If none is
+    found, creates one from ``APP_OPENROUTER_API_KEY`` (skips the module
+    when the env var is unset). Created credentials are deleted on
+    teardown.
     """
-    return find_llm_credential_id(nexus_api)
+    existing = find_llm_credential_id(nexus_api)
+    if existing:
+        yield existing
+        return
+
+    api_key = os.environ.get("APP_OPENROUTER_API_KEY")
+    if not api_key:
+        pytest.skip("No LLM credential on deployment and APP_OPENROUTER_API_KEY not set")
+
+    from uuid import UUID as _UUID
+
+    from nexus_api_client.models.credential_create import CredentialCreate
+    from nexus_api_client.models.credential_create_inputs import CredentialCreateInputs
+
+    llm_type_id = _find_llm_credential_type_id(nexus_api)
+    assert llm_type_id is not None, "LLM Provider credential type not found — is the database seeded?"
+
+    projects_list = nexus_api.projects.list().assert_and_get()
+    assert len(projects_list.resources) > 0, "No projects available"
+    project_id = _UUID(str(projects_list.resources[0].id))
+
+    cred = nexus_api.credentials.create(
+        body=CredentialCreate(
+            name="perf-test-llm-credential",
+            credential_type_id=_UUID(llm_type_id),
+            project_id=project_id,
+            inputs=CredentialCreateInputs.from_dict(
+                {
+                    "provider": "openrouter",
+                    "api_key": api_key,
+                    "base_url": "https://openrouter.ai/api/v1",
+                }
+            ),
+        ),
+    ).assert_and_get()
+    cred_id = str(cred.id)
+
+    yield cred_id
+
+    try:
+        nexus_api.credentials.delete(credential_id=_UUID(cred_id))
+    except Exception:
+        pass
 
 
 @pytest.fixture(scope="module")

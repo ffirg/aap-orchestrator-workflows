@@ -309,12 +309,8 @@ jobs:
           podman exec nexus-ci_nexus_1 uv run python tools/create_system_user.py
 
       - name: Run E2E tests
-        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3
-        with:
-          timeout_minutes: 20
-          max_attempts: 3
-          retry_wait_seconds: 30
-          command: make test-e2e
+        timeout-minutes: 20
+        run: make test-e2e
         env:
           APP_BASE_URL: http://localhost:8000
           APP_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

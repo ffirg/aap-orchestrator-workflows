@@ -52,6 +52,7 @@ from nexus.agent_orchestrator.models.invocation import Invocation
 from nexus.api.main import app
 from nexus.auth.dependencies import get_current_user
 from nexus.auth.services.token_service import TokenService
+from nexus.authz.resolver import AUTHENTICATED_GROUP_NAME
 from nexus.core.config.base import Settings, get_settings
 from nexus.core.database.session import get_db
 from nexus.core.logging.logging import configure_structlog
@@ -901,14 +902,22 @@ async def user_factory(
         test_db_session.add(user)
         await test_db_session.flush()
 
+        from sqlalchemy import insert
+
+        from nexus.core.models.group import Group, user_groups
+
         if group_names:
-            from sqlalchemy import insert
-
-            from nexus.core.models.group import Group, user_groups
-
             for name in group_names:
                 group = (await test_db_session.exec(select(Group).where(Group.name == name))).one()
                 await test_db_session.exec(insert(user_groups).values(user_id=user.id, group_id=group.id))
+
+        # Always add the authenticated group if it exists and wasn't already added above
+        if not group_names or AUTHENTICATED_GROUP_NAME not in group_names:
+            auth_group = (
+                await test_db_session.exec(select(Group).where(Group.name == AUTHENTICATED_GROUP_NAME))
+            ).first()
+            if auth_group:
+                await test_db_session.exec(insert(user_groups).values(user_id=user.id, group_id=auth_group.id))
 
         await test_db_session.commit()
         return user

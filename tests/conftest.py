@@ -76,7 +76,7 @@ from tests.fixtures.mock_mcp_provider import MockMCPProvider
 from tests.helpers.approval import ApprovalsFactory
 from tests.helpers.credential import CredentialFactory
 from tests.helpers.execution import ExecutionFactory
-from tests.helpers.identity_provider import IdentityProviderFactory
+from tests.helpers.identity_provider import IdentityProviderCreate
 from tests.helpers.token_usage import TokenUsageFactory
 from tests.helpers.tool_manager import ToolFactory
 from tests.helpers.tool_provider import ToolProviderFactory
@@ -1623,9 +1623,9 @@ async def tool_provider_factory(test_db_session: AsyncSession, test_user: User) 
 
 
 @pytest_asyncio.fixture
-async def identity_provider_factory(test_db_session: AsyncSession, test_user: User) -> IdentityProviderFactory:
+async def identity_provider_create(test_db_session: AsyncSession, test_user: User) -> IdentityProviderCreate:
     """Factory for creating identity providers for tests."""
-    return IdentityProviderFactory(test_db_session, test_user)
+    return IdentityProviderCreate(test_db_session, test_user)
 
 
 @pytest_asyncio.fixture

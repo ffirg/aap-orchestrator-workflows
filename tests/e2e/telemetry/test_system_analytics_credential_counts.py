@@ -18,13 +18,12 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from nexus_api_client.api import NexusApiRegistry
-from nexus_api_client.models.credential_create import CredentialCreate
-from nexus_api_client.models.credential_create_inputs import CredentialCreateInputs
-from nexus_api_client.models.project_create import ProjectCreate
-from nexus_api_client.models.workflow_create import WorkflowCreate
 from nexus_api_client.models.workflow_definition import WorkflowDefinition
 
 from tests.e2e.telemetry.conftest import POLL_INTERVAL
+from tests.fixtures.factories.credential_factories import CredentialFactory
+from tests.fixtures.factories.project_factories import ProjectFactory
+from tests.fixtures.factories.workflow_factories import WorkflowFactory
 
 pytestmark = [pytest.mark.e2e]
 
@@ -76,16 +75,6 @@ def _get_credential_type_id(nexus_api: NexusApiRegistry, name: str) -> UUID:
     pytest.fail(f"Credential type '{name}' not found in pre-seeded types")
 
 
-@pytest.fixture(scope="module")
-def e2e_project(nexus_api: NexusApiRegistry) -> UUID:
-    """Create a project for the credential counts e2e tests."""
-    project_name = f"e2e-cred-counts-{uuid4().hex[:8]}"
-    data = nexus_api.projects.create(
-        body=ProjectCreate(name=project_name, description="E2E credential counts test"),
-    ).assert_and_get()
-    return data.id  # type: ignore[no-any-return]
-
-
 class TestSystemAnalyticsCredentialCounts:
     """Verify credential counts in periodic system_analytics events."""
 
@@ -93,7 +82,8 @@ class TestSystemAnalyticsCredentialCounts:
         self,
         nexus_api: NexusApiRegistry,
         segment_server_url: str,
-        e2e_project: UUID,
+        create_project: ProjectFactory,
+        create_credential: CredentialFactory,
     ) -> None:
         """Creating credentials should be reflected in system_analytics counts."""
         bearer_type_id = _get_credential_type_id(nexus_api, "HTTP Bearer Token")
@@ -105,14 +95,13 @@ class TestSystemAnalyticsCredentialCounts:
 
         # Create two credentials of the same type
         for _i in range(2):
-            nexus_api.credentials.create(
-                body=CredentialCreate(
-                    name=f"e2e-bearer-{uuid4().hex[:8]}",
-                    credential_type_id=bearer_type_id,
-                    project_id=e2e_project,
-                    inputs=CredentialCreateInputs.from_dict({"token": "e2e-dummy-token"}),
-                ),
-            ).assert_and_get()
+            project_id, _ = create_project(nexus_api, name=f"e2e-cred-counts-{uuid4().hex[:8]}")
+            create_credential(
+                api=nexus_api,
+                project_id=project_id,
+                name=f"e2e-bearer-{uuid4().hex[:8]}",
+                type_id=bearer_type_id,
+            )
 
         # Wait for a fresh collection cycle and assert exact expected counts
         updated = _get_latest_credential_counts(segment_server_url)
@@ -125,7 +114,9 @@ class TestSystemAnalyticsCredentialCounts:
         self,
         nexus_api: NexusApiRegistry,
         segment_server_url: str,
-        e2e_project: UUID,
+        create_project: ProjectFactory,
+        create_credential: CredentialFactory,
+        create_workflow: WorkflowFactory,
     ) -> None:
         """used_in_nodes should count distinct credentials referenced in workflow nodes."""
         bearer_type_id = _get_credential_type_id(nexus_api, "HTTP Bearer Token")
@@ -136,15 +127,13 @@ class TestSystemAnalyticsCredentialCounts:
         expected_used_in_nodes = baseline["used_in_nodes"] + 1
 
         # Create a credential to reference in a workflow
-        cred_data = nexus_api.credentials.create(
-            body=CredentialCreate(
-                name=f"e2e-used-cred-{uuid4().hex[:8]}",
-                credential_type_id=bearer_type_id,
-                project_id=e2e_project,
-                inputs=CredentialCreateInputs.from_dict({"token": "e2e-dummy-token"}),
-            ),
-        ).assert_and_get()
-        cred_id = str(cred_data.id)
+        project_id, _ = create_project(nexus_api, name=f"e2e-cred-counts-{uuid4().hex[:8]}")
+        cred_id, *_ = create_credential(
+            api=nexus_api,
+            project_id=project_id,
+            name=f"e2e-used-cred-{uuid4().hex[:8]}",
+            type_id=bearer_type_id,
+        )
 
         # Create a workflow whose node references this credential
         workflow_definition: WorkflowDefinition = WorkflowDefinition.from_dict(
@@ -166,20 +155,18 @@ class TestSystemAnalyticsCredentialCounts:
                         "parameters": {
                             "method": "GET",
                             "url": "https://example.com",
-                            "credential_id": cred_id,
+                            "credential_id": str(cred_id),
                         },
                     },
                 ],
                 "edges": [{"from": "trigger_manual", "to": "api_node"}],
             }
         )
-        nexus_api.workflows.create(
-            body=WorkflowCreate(
-                name=f"e2e-cred-wf-{uuid4().hex[:8]}",
-                description="E2E test: workflow referencing a credential",
-                workflow_definition=workflow_definition,
-            ),
-        ).assert_and_get()
+        create_workflow(
+            api=nexus_api,
+            name=f"e2e-cred-wf-{uuid4().hex[:8]}",
+            definition=workflow_definition,
+        )
 
         # Wait for a fresh collection cycle and assert exact expected counts
         updated = _get_latest_credential_counts(segment_server_url)

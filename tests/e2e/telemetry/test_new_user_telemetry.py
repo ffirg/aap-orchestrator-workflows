@@ -9,20 +9,19 @@ Run with:
     make test-e2e-telemetry
 """
 
-from collections.abc import Generator
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import httpx
 import pytest
 from nexus_api_client.api import NexusApiRegistry
-from nexus_api_client.models.user_create import UserCreate
 
 from tests.e2e.telemetry.conftest import (
     E2E_TELEMETRY_TEST_PASSWORD,
     get_captured_events,
     new_request_id,
 )
+from tests.fixtures.factories.user_factories import UserFactory
 
 pytestmark = [pytest.mark.e2e]
 
@@ -32,7 +31,8 @@ def new_user_login(
     nexus_api: NexusApiRegistry,
     nexus_base_url: str,
     segment_server_url: str,
-) -> Generator[dict[str, Any], None, None]:
+    create_user: UserFactory,
+) -> dict[str, Any]:
     """Create a fresh user, log them in, yield captured telemetry events, then delete the user.
 
     The login request carries an X-Request-Id so we can correlate the
@@ -43,15 +43,13 @@ def new_user_login(
     email = f"{username}@example.com"
 
     # Create user via admin API client
-    user = nexus_api.users.create(
-        body=UserCreate(
-            username=username,
-            email=email,
-            first_name="E2E New User Test",
-            password=password,
-        )
-    ).assert_and_get()
-    user_id = str(user.id)
+    user_id, _, _ = create_user(
+        api=nexus_api,
+        user_name=username,
+        email=email,
+        first_name="E2E New User Test",
+        password=password,
+    )
 
     # First login with X-Request-Id for correlation (unauthenticated endpoint)
     rid = new_request_id()
@@ -71,15 +69,12 @@ def new_user_login(
         timeout=10.0,
     )
 
-    yield {
+    return {
         "events": events,
         "request_id": rid,
-        "user_id": user_id,
+        "user_id": str(user_id),
         "username": username,
     }
-
-    # Teardown: delete the test user
-    nexus_api.users.delete(user_id=UUID(user_id))
 
 
 class TestNewUserEvent:

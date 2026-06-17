@@ -25,13 +25,13 @@ from nexus_api_client.models.approval_decision_status import ApprovalDecisionSta
 from nexus_api_client.models.execution_create import ExecutionCreate
 from nexus_api_client.models.workflow_context import WorkflowContext
 from nexus_api_client.models.workflow_context_inputs import WorkflowContextInputs
-from nexus_api_client.models.workflow_create import WorkflowCreate
-from nexus_api_client.models.workflow_definition import WorkflowDefinition
 
 from tests.e2e.telemetry.conftest import get_captured_events, new_request_id
 
 if TYPE_CHECKING:
     from nexus_api_client import AuthenticatedClient
+
+    from tests.fixtures.factories.workflow_factories import WorkflowFactory
 
 pytestmark = [pytest.mark.e2e]
 
@@ -46,44 +46,6 @@ def _api_with_request_id(
     if request_id:
         return NexusApiRegistry(nexus_client.with_headers({"X-Request-Id": request_id}))
     return NexusApiRegistry(nexus_client)
-
-
-def _create_approval_workflow(nexus_api: NexusApiRegistry) -> str:
-    """Create a simple workflow to provide execution context for approval tests.
-
-    Uses a script node instead of an approval node so the workflow engine does
-    not auto-create approval requests that conflict with the test's manual
-    POST /approvals calls.
-    """
-    workflow_name = f"e2e-approval-telemetry-{uuid4().hex[:8]}"
-
-    data = nexus_api.workflows.create(
-        body=WorkflowCreate(
-            name=workflow_name,
-            description="E2E approval telemetry test workflow",
-            workflow_definition=WorkflowDefinition.from_dict(
-                {
-                    "name": "approval-telemetry",
-                    "schema_version": "2.0.0",
-                    "triggers": [
-                        {"id": "trigger", "type": "manual_trigger", "parameters": {}},
-                    ],
-                    "nodes": [
-                        {
-                            "id": "placeholder",
-                            "name": "Placeholder",
-                            "type": "script",
-                            "parameters": {"language": "python", "code": "print('ok')"},
-                        },
-                    ],
-                    "edges": [
-                        {"from": "trigger", "to": "placeholder"},
-                    ],
-                }
-            ),
-        ),
-    ).assert_and_get()
-    return str(data.id)
 
 
 def _start_execution(
@@ -160,9 +122,44 @@ def _decide_approval(
 
 
 @pytest.fixture(scope="module")
-def workflow_id(nexus_api: NexusApiRegistry) -> str:
+def workflow_id(nexus_api: NexusApiRegistry, create_workflow: WorkflowFactory) -> str:
     """Create or reuse the approval telemetry workflow."""
-    return _create_approval_workflow(nexus_api)
+    """Create (or reuse) a workflow containing an approval node.
+
+    Returns the workflow ID.
+    """
+    workflow_name = f"e2e-approval-telemetry-{uuid4().hex[:8]}"
+    existing = nexus_api.workflows.list(
+        additional_params={"name": workflow_name},
+    ).assert_and_get()
+
+    matched = [w for w in existing.resources if w.name == workflow_name]
+    if matched:
+        return str(matched[0].id)
+
+    workflow_id, _ = create_workflow(
+        api=nexus_api,
+        name=workflow_name,
+        definition={
+            "name": "approval-telemetry",
+            "schema_version": "2.0.0",
+            "triggers": [
+                {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            ],
+            "nodes": [
+                {
+                    "id": "placeholder",
+                    "name": "Placeholder",
+                    "type": "script",
+                    "parameters": {"language": "python", "code": "print('ok')"},
+                },
+            ],
+            "edges": [
+                {"from": "trigger", "to": "placeholder"},
+            ],
+        },
+    )
+    return str(workflow_id)
 
 
 class TestApprovalRequestedTelemetry:

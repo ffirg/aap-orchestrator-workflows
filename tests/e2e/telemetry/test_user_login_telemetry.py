@@ -9,20 +9,19 @@ Run with:
     make test-e2e-telemetry
 """
 
-from collections.abc import Generator
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import httpx
 import pytest
 from nexus_api_client.api import NexusApiRegistry
-from nexus_api_client.models.user_create import UserCreate
 
 from tests.e2e.telemetry.conftest import (
     E2E_TELEMETRY_TEST_PASSWORD,
     get_captured_events,
     new_request_id,
 )
+from tests.fixtures.factories.user_factories import UserFactory
 
 pytestmark = [pytest.mark.e2e]
 
@@ -32,7 +31,8 @@ def user_login_events(
     nexus_api: NexusApiRegistry,
     nexus_base_url: str,
     segment_server_url: str,
-) -> Generator[dict[str, Any], None, None]:
+    create_user: UserFactory,
+) -> dict[str, Any]:
     """Create a user, log them in twice, yield captured user_login events, then clean up.
 
     Each login carries a distinct X-Request-Id so tests can correlate
@@ -42,15 +42,13 @@ def user_login_events(
     password = E2E_TELEMETRY_TEST_PASSWORD
     email = f"{username}@example.com"
 
-    user = nexus_api.users.create(
-        body=UserCreate(
-            username=username,
-            email=email,
-            first_name="E2E Login Test",
-            password=password,
-        )
-    ).assert_and_get()
-    user_id = str(user.id)
+    user_id, _, _ = create_user(
+        api=nexus_api,
+        user_name=username,
+        email=email,
+        first_name="E2E Login Test",
+        password=password,
+    )
 
     # First login
     rid1 = new_request_id()
@@ -84,16 +82,14 @@ def user_login_events(
         timeout=10.0,
     )
 
-    yield {
+    return {
         "events_first": events_first,
         "events_second": events_second,
         "request_id_first": rid1,
         "request_id_second": rid2,
-        "user_id": user_id,
+        "user_id": str(user_id),
         "username": username,
     }
-
-    nexus_api.users.delete(user_id=UUID(user_id))
 
 
 class TestUserLoginEvent:

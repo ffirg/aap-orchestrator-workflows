@@ -13,24 +13,22 @@ Run with:
 """
 
 import time
-from collections.abc import Generator
 from typing import TYPE_CHECKING, Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from nexus_api_client.api import NexusApiRegistry
 from nexus_api_client.models.execution_create import ExecutionCreate
-from nexus_api_client.models.workflow_create import WorkflowCreate
 from nexus_api_client.models.workflow_definition import WorkflowDefinition
 
+from tests.e2e.helpers import poll_execution
 from tests.e2e.telemetry.conftest import get_captured_events, new_request_id
+from tests.fixtures.factories.workflow_factories import WorkflowFactory
 
 if TYPE_CHECKING:
     from nexus_api_client import AuthenticatedClient
 
 WORKFLOW_NAME_PREFIX = "e2e-agentic-tool-metrics"
-POLL_INTERVAL = 5
-POLL_TIMEOUT = 120
 
 pytestmark = [pytest.mark.e2e]
 
@@ -81,64 +79,24 @@ def _get_metrics(
     return r.json()  # type: ignore[no-any-return]
 
 
-def _poll_execution(nexus_api: NexusApiRegistry, exec_id: str) -> Any:  # noqa: ANN401
-    """Poll until execution reaches a terminal state."""
-    elapsed = 0
-    while elapsed < POLL_TIMEOUT:
-        time.sleep(POLL_INTERVAL)
-        elapsed += POLL_INTERVAL
-        data = nexus_api.executions.get(
-            execution_id=UUID(exec_id),
-            include="activities",
-        ).assert_and_get()
-        if data.status in ("completed", "failed", "cancelled"):
-            return data
-    pytest.fail(f"Execution {exec_id} did not finish within {POLL_TIMEOUT}s")
-
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
 
 
 @pytest.fixture(scope="module")
-def workflow_id(
-    nexus_api: NexusApiRegistry, mcp_provider_id: str, llm_credential_id: str, llm_model: str
-) -> Generator[str, None, None]:
-    """Create a uniquely-named test workflow, yield its ID, then delete it.
-
-    Depends on mcp_provider_id to ensure the tool provider is registered first.
-    Depends on llm_credential_id for the agentic node credential; skips if unavailable.
-    """
-    workflow_name = f"{WORKFLOW_NAME_PREFIX}-{uuid4().hex[:8]}"
-
-    data = nexus_api.workflows.create(
-        body=WorkflowCreate(
-            name=workflow_name,
-            description="E2E test: agentic workflow with tool metrics",
-            workflow_definition=_workflow_definition(llm_credential_id, llm_model),
-        ),
-    ).assert_and_get()
-    wf_id = str(data.id)
-
-    yield wf_id
-
-    # Cleanup
-    try:
-        nexus_api.workflows.delete(workflow_id=UUID(wf_id))
-    except Exception:
-        pass
-
-
-@pytest.fixture(scope="module")
 def completed_execution(
     nexus_api: NexusApiRegistry,
     nexus_client: "AuthenticatedClient",
-    workflow_id: str,
+    create_workflow: WorkflowFactory,
+    mcp_provider_id: str,
+    llm_credential_id: str,
+    llm_model: str,
     segment_server_url: str,
 ) -> dict[str, Any]:
     """Execute the agentic workflow with X-Request-Id and return results.
 
+    Depends on mcp_provider_id to ensure the tool provider is registered first.
     Returns dict with execution data, captured telemetry events,
     execution_id, and the originating request_id.
     """
@@ -146,13 +104,17 @@ def completed_execution(
 
     tagged_client = nexus_client.with_headers({"X-Request-Id": rid})
     tagged_api = NexusApiRegistry(tagged_client)
+    workflow_name = f"{WORKFLOW_NAME_PREFIX}-{uuid4().hex[:8]}"
+    workflow_id, _ = create_workflow(
+        api=nexus_api, name=workflow_name, definition=_workflow_definition(llm_credential_id, llm_model)
+    )
     response = tagged_api.executions.create(
-        body=ExecutionCreate(workflow_id=UUID(workflow_id)),
+        body=ExecutionCreate(workflow_id=workflow_id),
     )
     exec_data = response.assert_and_get()
     exec_id = str(exec_data.id)
 
-    execution = _poll_execution(nexus_api, exec_id)
+    execution = poll_execution(nexus_api, exec_id, timeout=120, interval=5)
     assert execution.status == "completed", f"Execution failed: {getattr(execution, 'error_details', None)}"
 
     # Wait for async metric writes and telemetry to flush

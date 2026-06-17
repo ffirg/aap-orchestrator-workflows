@@ -9,19 +9,19 @@ Run with:
     make test-e2e-telemetry
 """
 
-import time
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import pytest
 from nexus_api_client.api import NexusApiRegistry
 from nexus_api_client.models.execution_create import ExecutionCreate
-from nexus_api_client.models.workflow_create import WorkflowCreate
 from nexus_api_client.models.workflow_definition import WorkflowDefinition
 from nexus_api_client.models.workflow_update import WorkflowUpdate
 
 from nexus.workflows.workflow_engine.models.workflow_definition import ActivityName
+from tests.e2e.helpers import poll_execution
 from tests.e2e.telemetry.conftest import get_captured_events, new_request_id
+from tests.fixtures.factories.workflow_factories import WorkflowFactory
 
 if TYPE_CHECKING:
     from nexus_api_client import AuthenticatedClient
@@ -29,8 +29,6 @@ if TYPE_CHECKING:
 pytestmark = [pytest.mark.e2e]
 
 WORKFLOW_NAME = "e2e-telemetry-script"
-POLL_INTERVAL = 3
-POLL_TIMEOUT = 60
 
 WORKFLOW_DEFINITION: WorkflowDefinition = WorkflowDefinition.from_dict(
     {
@@ -69,28 +67,8 @@ PII_FIELDS = {
 }
 
 
-def _poll_execution(nexus_api: NexusApiRegistry, exec_id: str) -> Any:  # noqa: ANN401
-    """Poll until execution reaches a terminal state."""
-    elapsed = 0
-    last_status = "unknown"
-    while elapsed < POLL_TIMEOUT:
-        time.sleep(POLL_INTERVAL)
-        elapsed += POLL_INTERVAL
-        data = nexus_api.executions.get(
-            execution_id=UUID(exec_id),
-            include="activities",
-        ).assert_and_get()
-        last_status = data.status
-        if last_status in ("completed", "failed", "cancelled"):
-            return data
-    pytest.fail(
-        f"Execution {exec_id} stuck in '{last_status}' after {POLL_TIMEOUT}s — "
-        f"Temporal may not be running. Start it with: make temporal-run"
-    )
-
-
 @pytest.fixture(scope="module")
-def workflow_id(nexus_api: NexusApiRegistry) -> str:
+def workflow_id(nexus_api: NexusApiRegistry, create_workflow: WorkflowFactory) -> str:
     """Create or update the telemetry test workflow, return its ID."""
     existing = nexus_api.workflows.list(
         additional_params={"name": WORKFLOW_NAME},
@@ -108,14 +86,12 @@ def workflow_id(nexus_api: NexusApiRegistry) -> str:
         except Exception:
             nexus_api.workflows.delete(workflow_id=UUID(wf_id))
 
-    data = nexus_api.workflows.create(
-        body=WorkflowCreate(
-            name=WORKFLOW_NAME,
-            description="E2E telemetry test: simple script workflow",
-            workflow_definition=WORKFLOW_DEFINITION,
-        ),
-    ).assert_and_get()
-    return str(data.id)
+    workflow_id, _ = create_workflow(
+        api=nexus_api,
+        name=WORKFLOW_NAME,
+        definition=WORKFLOW_DEFINITION,
+    )
+    return str(workflow_id)
 
 
 @pytest.fixture(scope="module")
@@ -141,7 +117,7 @@ def completed_execution(
     ).assert_and_get()
     exec_id = str(exec_data.id)
 
-    execution = _poll_execution(nexus_api, exec_id)
+    execution = poll_execution(nexus_api, exec_id, timeout=60, interval=3)
     assert execution.status == "completed", f"Execution failed: {getattr(execution, 'error_details', None)}"
 
     # Wait for events to be captured before tests run

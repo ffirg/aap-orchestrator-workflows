@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from nexus_api_client import AuthenticatedClient
 
 WORKFLOW_NAME_PREFIX = "e2e-agentic-tool-metrics"
+MAX_TOOL_CALL_ATTEMPTS = 3
 
 pytestmark = [pytest.mark.e2e]
 
@@ -79,6 +80,11 @@ def _get_metrics(
     return r.json()  # type: ignore[no-any-return]
 
 
+def _has_tool_execution_event(events: list[dict[str, Any]], rid: str) -> bool:
+    """Check if any captured event is a tool_execution with matching request_id."""
+    return any(e.get("event") == "tool_execution" and e.get("properties", {}).get("request_id") == rid for e in events)
+
+
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -96,39 +102,45 @@ def completed_execution(
 ) -> dict[str, Any]:
     """Execute the agentic workflow with X-Request-Id and return results.
 
+    Retries up to MAX_TOOL_CALL_ATTEMPTS times if the LLM completes the
+    workflow without calling the MCP tool (non-deterministic LLM behavior).
+
     Depends on mcp_provider_id to ensure the tool provider is registered first.
     Returns dict with execution data, captured telemetry events,
     execution_id, and the originating request_id.
     """
-    rid = new_request_id()
+    for attempt in range(1, MAX_TOOL_CALL_ATTEMPTS + 1):
+        rid = new_request_id()
 
-    tagged_client = nexus_client.with_headers({"X-Request-Id": rid})
-    tagged_api = NexusApiRegistry(tagged_client)
-    workflow_name = f"{WORKFLOW_NAME_PREFIX}-{uuid4().hex[:8]}"
-    workflow_id, _ = create_workflow(
-        api=nexus_api, name=workflow_name, definition=_workflow_definition(llm_credential_id, llm_model)
-    )
-    response = tagged_api.executions.create(
-        body=ExecutionCreate(workflow_id=workflow_id),
-    )
-    exec_data = response.assert_and_get()
-    exec_id = str(exec_data.id)
+        tagged_client = nexus_client.with_headers({"X-Request-Id": rid})
+        tagged_api = NexusApiRegistry(tagged_client)
+        workflow_name = f"{WORKFLOW_NAME_PREFIX}-{uuid4().hex[:8]}"
+        workflow_id, _ = create_workflow(
+            api=nexus_api, name=workflow_name, definition=_workflow_definition(llm_credential_id, llm_model)
+        )
+        response = tagged_api.executions.create(
+            body=ExecutionCreate(workflow_id=workflow_id),
+        )
+        exec_data = response.assert_and_get()
+        exec_id = str(exec_data.id)
 
-    execution = poll_execution(nexus_api, exec_id, timeout=120, interval=5)
-    assert execution.status == "completed", f"Execution failed: {getattr(execution, 'error_details', None)}"
+        execution = poll_execution(nexus_api, exec_id, timeout=120, interval=5)
+        assert execution.status == "completed", f"Execution failed: {getattr(execution, 'error_details', None)}"
 
-    # Wait for async metric writes and telemetry to flush
-    time.sleep(3)
+        time.sleep(3)
 
-    # Collect all telemetry events correlated by request_id
-    events = get_captured_events(segment_server_url, request_id=rid, timeout=15.0)
+        events = get_captured_events(segment_server_url, request_id=rid, timeout=15.0)
 
-    return {
-        "execution": execution,
-        "events": events,
-        "execution_id": exec_id,
-        "request_id": rid,
-    }
+        if _has_tool_execution_event(events, rid) or attempt == MAX_TOOL_CALL_ATTEMPTS:
+            return {
+                "execution": execution,
+                "events": events,
+                "execution_id": exec_id,
+                "request_id": rid,
+            }
+
+    # unreachable, but satisfies the type checker
+    pytest.fail(f"LLM did not call the tool after {MAX_TOOL_CALL_ATTEMPTS} attempts")
 
 
 # ---------------------------------------------------------------------------

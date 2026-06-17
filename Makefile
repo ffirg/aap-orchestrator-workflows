@@ -35,7 +35,9 @@ SED_INPLACE := sed -i
 endif
 COMPOSE_CMD ?= uv run podman-compose
 COMPOSE_ARGS ?= -p $(PODMAN_PROJECT) -f podman-compose.yml
-COMPOSE_FINAL_CMD := $(COMPOSE_CMD) $(COMPOSE_ARGS)
+COMPOSE_OPTS ?=
+COMPOSE_UP_OPTS ?=
+COMPOSE_FINAL_CMD := $(COMPOSE_CMD) $(COMPOSE_ARGS) $(COMPOSE_OPTS)
 
 
 # UV environment setup
@@ -269,7 +271,7 @@ db-run: ## Start PostgreSQL database container (foreground, Ctrl+C to stop)
 	@echo "📍 Connection: postgresql://admin:admin@localhost:$${APP_DB_PORT:-5432}/nexus_api"
 	@echo "Press Ctrl+C to stop"
 	@echo ""
-	$(COMPOSE_FINAL_CMD) up database
+	$(COMPOSE_FINAL_CMD) up $(COMPOSE_UP_OPTS) database
 
 .PHONY: db-clean
 db-clean: ## Stop database and remove all data (destructive)
@@ -284,7 +286,7 @@ cache-run: ## Start cache container (foreground, Ctrl+C to stop)
 	@echo "📍 Connection: cache://localhost:$${APP_CACHE_PORT:-6379}"
 	@echo "Press Ctrl+C to stop"
 	@echo ""
-	$(COMPOSE_FINAL_CMD) up redis
+	$(COMPOSE_FINAL_CMD) up $(COMPOSE_UP_OPTS) redis
 
 .PHONY: cache-clean
 cache-clean: ## Stop cache and remove data
@@ -306,7 +308,7 @@ temporal-run: ## Start Temporal server, UI, and worker (foreground, Ctrl+C to st
 	@echo "📍 Temporal UI: http://localhost:$${APP_TEMPORAL_UI_PORT:-8081}"
 	@echo "Press Ctrl+C to stop"
 	@echo ""
-	$(COMPOSE_FINAL_CMD) up temporal temporal-ui temporal-worker
+	$(COMPOSE_FINAL_CMD) up $(COMPOSE_UP_OPTS) temporal temporal-ui temporal-worker
 
 .PHONY: temporal-clean
 temporal-clean: ## Stop Temporal and remove data
@@ -391,7 +393,7 @@ run-all: _ensure-secrets ## Start all services (foreground, Ctrl+C to stop)
 	@echo "📍 MCP Server: http://localhost:$${MCP_PORT:-8765}/mcp"
 	@echo "Press Ctrl+C to stop"
 	@echo ""
-	$(COMPOSE_FINAL_CMD) up --build --force-recreate
+	$(COMPOSE_FINAL_CMD) up $(COMPOSE_UP_OPTS) --build --force-recreate
 
 .PHONY: services-run
 services-run: _ensure-secrets ## Start all services (database + cache + temporal + UI + worker + MCP) in background
@@ -401,7 +403,7 @@ services-run: _ensure-secrets ## Start all services (database + cache + temporal
 	@echo "📍 Temporal Server: localhost:$${APP_TEMPORAL_PORT:-7233}"
 	@echo "📍 Temporal UI: http://localhost:$${APP_TEMPORAL_UI_PORT:-8081}"
 	@echo "📍 MCP Server: http://localhost:$${MCP_PORT:-8765}/mcp"
-	$(COMPOSE_FINAL_CMD) up --build --force-recreate -d database redis temporal temporal-ui temporal-worker mcp-server opa
+	$(COMPOSE_FINAL_CMD) up $(COMPOSE_UP_OPTS) --build --force-recreate -d database redis temporal temporal-ui temporal-worker mcp-server opa
 	@echo "✅ All services started in background"
 	@echo "   Use 'make services-logs' to view logs"
 	@echo "   Use 'make services-stop' to stop services"
@@ -450,7 +452,7 @@ temporal-ui-logs: ## View Temporal UI logs only
 mcp-start: ## Start MCP server in background
 	@echo "🚀 Starting MCP server..."
 	@echo "📍 MCP Server: http://localhost:$${MCP_PORT:-8765}/mcp"
-	$(COMPOSE_FINAL_CMD) up --build --force-recreate -d mcp-server
+	$(COMPOSE_FINAL_CMD) up $(COMPOSE_UP_OPTS) --build --force-recreate -d mcp-server
 	@echo "✅ MCP server started in background"
 	@echo "   Use 'make mcp-logs' to view logs"
 	@echo "   Use 'make mcp-stop' to stop server"

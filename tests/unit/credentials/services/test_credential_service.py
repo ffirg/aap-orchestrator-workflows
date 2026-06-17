@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
+    from contextlib import AbstractContextManager
 from uuid import uuid4
 
 import pytest
@@ -609,6 +610,25 @@ class TestValidateInputs:
         """Reject host URLs with paths, query strings, fragments, or wrong scheme."""
         with pytest.raises(CredentialValidationError, match=expected_match):
             _validate_inputs({"host": invalid_host}, HOST_TYPE_INPUTS)
+
+    def test_host_http_accepted_when_setting_enabled(
+        self,
+        override_settings: Callable[..., AbstractContextManager[object]],
+    ) -> None:
+        """Accept HTTP host URLs when credential_allow_http_host is enabled."""
+        with override_settings(credential_allow_http_host=True):
+            _validate_inputs({"host": "http://localhost:44927"}, HOST_TYPE_INPUTS)
+
+    def test_host_http_rejected_when_setting_disabled(
+        self,
+        override_settings: Callable[..., AbstractContextManager[object]],
+    ) -> None:
+        """Reject HTTP host URLs when credential_allow_http_host is disabled (default)."""
+        with (
+            override_settings(credential_allow_http_host=False),
+            pytest.raises(CredentialValidationError, match="scheme must be https"),
+        ):
+            _validate_inputs({"host": "http://controller.example.com"}, HOST_TYPE_INPUTS)
 
     def test_host_sentinel_skipped(self) -> None:
         """Skip validation for $encrypted$ sentinel on PATCH."""

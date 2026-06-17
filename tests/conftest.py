@@ -92,6 +92,7 @@ pytest_plugins = [
     "tests.fixtures.external_services.azuread",
     "tests.fixtures.factories.credential_factories",
     "tests.fixtures.factories.group_factories",
+    "tests.fixtures.factories.identity_provider_factories",
     "tests.fixtures.factories.policy_factories",
     "tests.fixtures.factories.project_factories",
     "tests.fixtures.factories.role_factories",

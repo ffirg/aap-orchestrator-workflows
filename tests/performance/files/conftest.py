@@ -28,6 +28,7 @@ from __future__ import annotations
 import io
 import time
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 import pytest
 
@@ -37,6 +38,8 @@ if TYPE_CHECKING:
     from nexus_api_client.api import NexusApiRegistry
 
     from nexus.files.models import FileMetadata
+
+_TEST_PROJECT_ID = UUID("00000000-0000-0000-0000-000000000001")
 
 # ---------------------------------------------------------------------------
 # Synthetic file content generators
@@ -191,6 +194,7 @@ def upload_single_file(
     filename, payload, mime_type = make_file_payload(descriptor, index)
     body = UploadFilesBody(
         files=[File(payload=payload, file_name=filename, mime_type=mime_type)],
+        project_id=_TEST_PROJECT_ID,
     )
 
     start = time.monotonic()
@@ -223,6 +227,7 @@ def upload_large_file(
 
     body = UploadFilesBody(
         files=[File(payload=io.BytesIO(data), file_name=filename, mime_type=mime_type)],
+        project_id=_TEST_PROJECT_ID,
     )
 
     start = time.monotonic()
@@ -286,6 +291,7 @@ def file_upload_enabled(
     probe_data = b"Probe file for Suite 20 file upload performance tests.\n"
     body = UploadFilesBody(
         files=[File(payload=io.BytesIO(probe_data), file_name="probe.txt", mime_type="text/plain")],
+        project_id=_TEST_PROJECT_ID,
     )
 
     try:

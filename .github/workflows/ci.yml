@@ -316,6 +316,14 @@ jobs:
           APP_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SEGMENT_SERVER_URL: http://localhost:9999
 
+      - name: Run global revocation E2E tests
+        timeout-minutes: 20
+        run: make test-e2e-global-revocation
+        env:
+          APP_BASE_URL: http://localhost:8000
+          APP_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          SEGMENT_SERVER_URL: http://localhost:9999
+
       - name: Show service logs on failure
         if: failure()
         run: |

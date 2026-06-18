@@ -197,6 +197,15 @@ jobs:
           AZURE_AD_CLIENT_SECRET: ${{ secrets.AZURE_AD_CLIENT_SECRET }}
           AZURE_AD_USER_PASSWORD: ${{ secrets.AZURE_AD_USER_PASSWORD }}
 
+      - name: Run global revocation E2E tests
+        working-directory: aap-dev/src/nexus
+        run: make test-e2e-global-revocation
+        env:
+          APP_BASE_URL: http://localhost:8000
+          APP_WORKER_BASE_URL: http://myaap-ao-api:8000
+          APP_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          SEGMENT_SERVER_URL: http://localhost:9999
+
       - name: Save service logs on failure
         if: failure()
         run: |

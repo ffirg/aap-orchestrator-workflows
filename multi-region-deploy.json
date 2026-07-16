@@ -6,8 +6,8 @@
     {
       "id": "trigger_webhook",
       "type": "webhook_trigger",
-      "config": {
-        "webhook_path": "multi-region-deploy",
+      "parameters": {
+        "webhook_path": "multi-region-deploy-2",
         "input_schema": {
           "type": "object",
           "properties": {
@@ -18,8 +18,8 @@
             "region": {
               "type": "string",
               "enum": [
-                "us-east",
-                "eu-west",
+                "us_east",
+                "eu_west",
                 "all"
               ],
               "description": "Target region or 'all' for parallel deploy"
@@ -42,7 +42,7 @@
       "id": "switch_region",
       "type": "switch",
       "name": "Route by Region",
-      "config": {
+      "parameters": {
         "cases": [
           {
             "port": "all",
@@ -50,14 +50,14 @@
             "condition": "${trigger_webhook.payload.region} == \"all\""
           },
           {
-            "port": "us-east",
+            "port": "us_east",
             "label": "US East Only",
-            "condition": "${trigger_webhook.payload.region} == \"us-east\""
+            "condition": "${trigger_webhook.payload.region} == \"us_east\""
           },
           {
-            "port": "eu-west",
+            "port": "eu_west",
             "label": "EU West Only",
-            "condition": "${trigger_webhook.payload.region} == \"eu-west\""
+            "condition": "${trigger_webhook.payload.region} == \"eu_west\""
           }
         ],
         "default_port": "invalid"
@@ -71,12 +71,14 @@
       "id": "deploy_us_east_parallel",
       "type": "aap_job_template",
       "name": "Deploy US-East (parallel)",
-      "config": {
+      "parameters": {
         "extra_vars": {
           "bg_operation": "deploy",
           "bg_environment": "blue",
           "bg_version": "${trigger_webhook.payload.version}"
-        }
+        },
+        "job_template_name": "platform-ops | Blue-Green Demo",
+        "organization_name": "Default"
       },
       "position": {
         "x": 100,
@@ -87,12 +89,14 @@
       "id": "deploy_eu_west_parallel",
       "type": "aap_job_template",
       "name": "Deploy EU-West (parallel)",
-      "config": {
+      "parameters": {
         "extra_vars": {
           "bg_operation": "deploy",
           "bg_environment": "green",
           "bg_version": "${trigger_webhook.payload.version}"
-        }
+        },
+        "job_template_name": "platform-ops | Blue-Green Demo",
+        "organization_name": "Default"
       },
       "position": {
         "x": 100,
@@ -103,10 +107,9 @@
       "id": "converge_deploys",
       "type": "converge",
       "name": "Wait for All Deploys",
-      "config": {
+      "parameters": {
         "strategy": "all",
-        "timeout": 300,
-        "on_timeout": "fail"
+        "wait_duration": 300
       },
       "position": {
         "x": 300,
@@ -117,12 +120,14 @@
       "id": "deploy_us_east_single",
       "type": "aap_job_template",
       "name": "Deploy US-East",
-      "config": {
+      "parameters": {
         "extra_vars": {
           "bg_operation": "deploy",
           "bg_environment": "blue",
           "bg_version": "${trigger_webhook.payload.version}"
-        }
+        },
+        "job_template_name": "platform-ops | Blue-Green Demo",
+        "organization_name": "Default"
       },
       "position": {
         "x": 100,
@@ -133,12 +138,14 @@
       "id": "deploy_eu_west_single",
       "type": "aap_job_template",
       "name": "Deploy EU-West",
-      "config": {
+      "parameters": {
         "extra_vars": {
           "bg_operation": "deploy",
           "bg_environment": "green",
           "bg_version": "${trigger_webhook.payload.version}"
-        }
+        },
+        "job_template_name": "platform-ops | Blue-Green Demo",
+        "organization_name": "Default"
       },
       "position": {
         "x": 100,
@@ -149,13 +156,13 @@
       "id": "notify_success",
       "type": "script",
       "name": "Notify Success",
-      "config": {
+      "parameters": {
         "language": "python",
-        "code": "import json\nimport os\n\nregion = os.environ.get('region', 'unknown')\nversion = os.environ.get('version', 'unknown')\n\nif region == 'all':\n    message = f'Multi-region deployment complete: v{version} deployed to US-East and EU-West'\nelse:\n    message = f'Single-region deployment complete: v{version} deployed to {region}'\n\nprint(json.dumps({'message': message, 'status': 'success', 'region': region, 'version': version}))"
-      },
-      "environment": {
-        "region": "${trigger_webhook.payload.region}",
-        "version": "${trigger_webhook.payload.version}"
+        "code": "import json\nimport os\n\nregion = os.environ.get('region', 'unknown')\nversion = os.environ.get('version', 'unknown')\n\nif region == 'all':\n    message = f'Multi-region deployment complete: v{version} deployed to US-East and EU-West'\nelse:\n    message = f'Single-region deployment complete: v{version} deployed to {region}'\n\nprint(json.dumps({'message': message, 'status': 'success', 'region': region, 'version': version}))",
+        "environment": {
+          "region": "${trigger_webhook.payload.region}",
+          "version": "${trigger_webhook.payload.version}"
+        }
       },
       "position": {
         "x": 500,
@@ -166,12 +173,12 @@
       "id": "notify_invalid",
       "type": "script",
       "name": "Notify Invalid Region",
-      "config": {
+      "parameters": {
         "language": "python",
-        "code": "import json\nimport os\n\nregion = os.environ.get('region', 'unknown')\nprint(json.dumps({'error': f'Invalid region: {region}', 'valid_regions': ['us-east', 'eu-west', 'all']}))"
-      },
-      "environment": {
-        "region": "${trigger_webhook.payload.region}"
+        "code": "import json\nimport os\n\nregion = os.environ.get('region', 'unknown')\nprint(json.dumps({'error': f'Invalid region: {region}', 'valid_regions': ['us-east', 'eu-west', 'all']}))",
+        "environment": {
+          "region": "${trigger_webhook.payload.region}"
+        }
       },
       "position": {
         "x": 100,
@@ -209,7 +216,7 @@
     {
       "from": "switch_region",
       "to": "deploy_us_east_single",
-      "from_port": "us-east"
+      "from_port": "us_east"
     },
     {
       "from": "deploy_us_east_single",
@@ -218,7 +225,7 @@
     {
       "from": "switch_region",
       "to": "deploy_eu_west_single",
-      "from_port": "eu-west"
+      "from_port": "eu_west"
     },
     {
       "from": "deploy_eu_west_single",

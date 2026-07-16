@@ -7,7 +7,7 @@
       "id": "trigger",
       "name": "Trigger",
       "type": "manual_trigger",
-      "config": {
+      "parameters": {
         "input_schema": {
           "type": "object",
           "required": [
@@ -29,10 +29,9 @@
       "id": "check_status",
       "name": "Check Active Environment",
       "type": "aap_job_template",
-      "config": {
+      "parameters": {
         "job_template_name": "platform-ops | Blue-Green Demo",
         "organization_name": "Default",
-        "credential_id": "9453fba0-4d3c-4375-b64e-d5640f83272c",
         "extra_vars": {
           "bg_operation": "status"
         },
@@ -46,7 +45,7 @@
       "id": "calculate_target",
       "name": "Calculate Target",
       "type": "script",
-      "config": {
+      "parameters": {
         "language": "python",
         "code": "import json\nimport os\n\nactive = os.getenv('ACTIVE_ENV', 'none')\ntarget = 'blue' if active == 'green' else 'green'\n\nprint(json.dumps({'active_env': active, 'target_env': target}))",
         "environment": {
@@ -62,10 +61,9 @@
       "id": "deploy",
       "name": "Deploy to Target",
       "type": "aap_job_template",
-      "config": {
+      "parameters": {
         "job_template_name": "platform-ops | Blue-Green Demo",
         "organization_name": "Default",
-        "credential_id": "9453fba0-4d3c-4375-b64e-d5640f83272c",
         "extra_vars": {
           "bg_operation": "deploy",
           "bg_environment": "${calculate_target.target_env}",
@@ -81,10 +79,9 @@
       "id": "health_check",
       "name": "Health Check",
       "type": "aap_job_template",
-      "config": {
+      "parameters": {
         "job_template_name": "platform-ops | Blue-Green Demo",
         "organization_name": "Default",
-        "credential_id": "9453fba0-4d3c-4375-b64e-d5640f83272c",
         "extra_vars": {
           "bg_operation": "health_check",
           "bg_environment": "${calculate_target.target_env}"
@@ -99,7 +96,7 @@
       "id": "is_healthy",
       "name": "Healthy?",
       "type": "condition",
-      "config": {
+      "parameters": {
         "condition": "${health_check.health_status} == \"success\""
       }
     },
@@ -107,22 +104,21 @@
       "id": "approval",
       "name": "Service Switch",
       "type": "approval",
-      "config": {
-        "approvers": [
+      "parameters": {
+        "approver_users": [
           "admin"
         ],
-        "timeout": 3600,
-        "message": "Deployment ready. Approve to switch traffic."
+        "decision_window": 3600,
+        "prompt": "Deployment ready. Approve to switch traffic."
       }
     },
     {
       "id": "switch_traffic",
       "name": "Switch Traffic",
       "type": "aap_job_template",
-      "config": {
+      "parameters": {
         "job_template_name": "platform-ops | Blue-Green Demo",
         "organization_name": "Default",
-        "credential_id": "9453fba0-4d3c-4375-b64e-d5640f83272c",
         "extra_vars": {
           "bg_operation": "switch",
           "bg_environment": "${calculate_target.target_env}"
@@ -134,7 +130,7 @@
       "id": "notify_success",
       "name": "Notify: Success",
       "type": "script",
-      "config": {
+      "parameters": {
         "language": "python",
         "code": "import json\nimport os\n\ndata = {\n    'outcome': 'success',\n    'title': 'Deployment Successful',\n    'message': f\"Traffic switched to {os.getenv('TARGET')}. Version {os.getenv('VERSION')} is now live.\",\n    'active_env': os.getenv('TARGET'),\n    'version': os.getenv('VERSION')\n}\nprint(f\"=== {data['title']} ===\")\nprint(data['message'])\nprint(json.dumps(data))",
         "environment": {
@@ -150,7 +146,7 @@
       "id": "notify_health_failed",
       "name": "Notify: Health Failed",
       "type": "script",
-      "config": {
+      "parameters": {
         "language": "python",
         "code": "import json\nimport os\n\ndata = {\n    'outcome': 'health_failed',\n    'title': 'Health Check Failed',\n    'message': f\"Deployment to {os.getenv('TARGET')} failed health checks. Traffic remains on {os.getenv('ACTIVE')}.\",\n    'active_env': os.getenv('ACTIVE'),\n    'version': os.getenv('VERSION')\n}\nprint(f\"=== {data['title']} ===\")\nprint(data['message'])\nprint(json.dumps(data))",
         "environment": {
@@ -167,7 +163,7 @@
       "id": "notify_rejected",
       "name": "Notify: Rejected",
       "type": "script",
-      "config": {
+      "parameters": {
         "language": "python",
         "code": "import json\nimport os\n\ndata = {\n    'outcome': 'rejected',\n    'title': 'Switch Rejected',\n    'message': f\"Switch to {os.getenv('TARGET')} was rejected. Traffic remains on {os.getenv('ACTIVE')}.\",\n    'active_env': os.getenv('ACTIVE'),\n    'version': os.getenv('VERSION')\n}\nprint(f\"=== {data['title']} ===\")\nprint(data['message'])\nprint(json.dumps(data))",
         "environment": {
